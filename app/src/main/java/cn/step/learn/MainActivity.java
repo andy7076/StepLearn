@@ -244,6 +244,11 @@ public final class MainActivity extends Activity {
         int min = Store.minutes(this);
         value(row(b,"time","重复验证",0xfffce7e4,0xffc05847,this::chooseMinutes),min==0 ? "仅重新启动" : min<0 ? "每次切回" : min+" 分钟后",MUTED);
         if (!selected.isEmpty()) {
+            int videos=0;
+            for (String pkg:selected) if (Store.pauseVideo(this,pkg)) videos++;
+            u.line(b,65);
+            value(row(b,"pause","学习时暂停视频",0xffe3f1ff,0xff3971aa,this::videoOptions),
+                    videos==0 ? "选择应用" : videos+" 个应用",GREEN);
             u.line(b,65);
             value(row(b,"book","先学再开",MINT,GREEN,this::pinShortcut),"添加桌面入口",GREEN);
         }
@@ -609,6 +614,27 @@ public final class MainActivity extends Activity {
     private void chooseCount() {
         options("每次学习","每个词都要答对，答错的题会在本轮再次出现。","count",
                 new String[]{"1 个","3 个","5 个","10 个"},new int[]{1,3,5,10},Store.count(this));
+    }
+    private void videoOptions() {
+        Sheet sheet = new Sheet("学习时暂停视频","打开勾选的应用时，学习页会先切到前台。答对后点「继续使用」回到原页面，由播放器续播。支持后台播放的应用可能不会暂停。");
+        for (String pkg : new TreeSet<>(Store.targets(this))) {
+            String label = Store.label(this,pkg);
+            LinearLayout item = u.add(sheet.body,u.pad(u.row(),14,9),8);
+            u.add(item,u.appIcon(pkg),34,34,0,0);
+            u.gap(item,12);
+            u.flex(item,u.single(u.text(label,16,INK,true)));
+            Switch toggle = u.fit(item,new Switch(this));
+            toggle.setContentDescription(label);
+            toggle.setChecked(Store.pauseVideo(this,pkg));
+            toggle.setOnCheckedChangeListener((v,on)->Store.pauseVideo(this,pkg,on));
+            u.tap(item,BG,16,toggle::toggle);
+        }
+        u.add(sheet.body,u.text("想避免开头的一小段声音？可用「先学再开」添加桌面入口。",14,MUTED,false),18);
+        sheet.action("完成",()->{},true);
+        sheet.dialog.setOnDismissListener(d->{
+            if (!isFinishing() && !isDestroyed() && current==Page.HOME) home();
+        });
+        sheet.show();
     }
     private void pinShortcut() {
         Sheet sheet = new Sheet("先学再开","选一个应用添加桌面快捷方式。每次点这个入口都会先测验，答对后才启动应用，避免视频提前播放。原图标仍按守护规则运行。");

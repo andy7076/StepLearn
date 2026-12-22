@@ -34,6 +34,7 @@ final class GateSession {
     private String active;
     private GateView gate;
     private GateBackdrop backdrop;
+    private VideoLessonActivity.Hold video;
     private int generation;
     private final Visits visits = Visits.current;
     private String starting;
@@ -118,6 +119,11 @@ final class GateSession {
                 windowType, WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM
                         | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL, PixelFormat.OPAQUE);
         try {
+            // Let the video pause while we inflate the lesson and load the deck.
+            // The backup service needs its overlay to be visible before launch.
+            boolean pause = Store.pauseVideo(context,pkg);
+            if (pause && windowType == WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY)
+                video = new VideoLessonActivity.Hold(context,() -> quit(token));
             gate = new GateView(context, pkg, () -> pass(token), () -> quit(token));
             gate.setClickable(true);
             if (windowType == WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
@@ -131,6 +137,8 @@ final class GateSession {
                 backdrop = new GateBackdrop(gate,windowType);
             }
             windows.addView(gate, params);
+            if (pause && video == null)
+                video = new VideoLessonActivity.Hold(context,() -> quit(token));
         } catch (WindowManager.BadTokenException | WindowManager.InvalidDisplayException
                  | SecurityException ex) {
             Log.w("GateSession", "Overlay unavailable", ex);
@@ -174,6 +182,8 @@ final class GateSession {
     }
 
     private void hide() {
+        if (video != null) video.close();
+        video = null;
         if (gate == null) return;
         GateView old = gate;
         gate = null;

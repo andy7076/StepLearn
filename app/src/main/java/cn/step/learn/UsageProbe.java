@@ -170,6 +170,11 @@ final class UsageProbe {
             while (events.getNextEvent(e)) {
                 int type = e.getEventType();
                 if (type == UsageEvents.Event.ACTIVITY_RESUMED || type == UsageEvents.Event.ACTIVITY_PAUSED) {
+                    if (context.getPackageName().equals(e.getPackageName())
+                            && VideoLessonActivity.class.getName().equals(e.getClassName())) {
+                        state.videoLesson(e.getTimeStamp(),type == UsageEvents.Event.ACTIVITY_RESUMED);
+                        continue;
+                    }
                     state.event(e.getTimeStamp(), type == UsageEvents.Event.ACTIVITY_RESUMED,
                             e.getPackageName(), e.getClassName());
                 }

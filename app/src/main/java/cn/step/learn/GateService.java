@@ -83,6 +83,9 @@ public final class GateService extends AccessibilityService {
         if (event.getContentChangeTypes() != 0) return;
         if (Build.VERSION.SDK_INT >= 33 && event.getDisplayId() > Display.DEFAULT_DISPLAY) return;
         String pkg = event.getPackageName().toString();
+        // The lesson's own background is not a switch away from the video.
+        if (getPackageName().equals(pkg)
+                && VideoLessonActivity.class.getName().equals(event.getClassName())) return;
         // A newly drawn overlay, keyboard or floating widget can also emit a window
         // event. Only an actual switch away from the selected app ends the session.
         if (!event.isFullScreen()) {

@@ -20,11 +20,13 @@ final class UsageTransition {
         final boolean resumed;
         final String target;
         final int activity;
-        Signal(long time, boolean resumed, String target, int activity) {
+        final boolean videoLesson;
+        Signal(long time, boolean resumed, String target, int activity, boolean videoLesson) {
             this.time = time;
             this.resumed = resumed;
             this.target = target;
             this.activity = activity;
+            this.videoLesson = videoLesson;
         }
     }
 
@@ -42,7 +44,11 @@ final class UsageTransition {
         if (!resumed && target == null) return;
         // Only need to distinguish a late pause of the previous screen within a selected app.
         int screen = target == null || component == null ? 0 : component.hashCode();
-        batch.add(new Signal(time, resumed, target, screen));
+        batch.add(new Signal(time, resumed, target, screen,false));
+    }
+
+    void videoLesson(long time, boolean resumed) {
+        if (time >= last) batch.add(new Signal(time,resumed,null,-1,true));
     }
 
     Result finish(long now) {
@@ -58,6 +64,17 @@ final class UsageTransition {
                 consumedAtLast = skip = 0;
             }
             consumedAtLast++;
+            // Our own full-screen lesson temporarily stands in for the active
+            // video. It cannot create a visit or restore a departed one.
+            if (s.videoLesson) {
+                if (active != null && s.resumed) {
+                    pausedAt = -1;
+                    activity = s.activity;
+                } else if (active != null && activity == s.activity) {
+                    pausedAt = s.time;
+                }
+                continue;
+            }
             if (s.resumed) {
                 if (before != null && !before.equals(s.target)) left = true;
                 active = s.target;

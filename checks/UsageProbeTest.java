@@ -60,6 +60,24 @@ public final class UsageProbeTest {
         expect(s, 3690, null, false);
         s.event(3695, true, "a", "B");
         expect(s, 3700, "a", false);
+        s.event(4000,true,"b","Video");
+        expect(s,4100,"b",false);
+        s.event(4200,false,"b","Video");
+        s.videoLesson(4260,true);
+        expect(s,5100,"b",false);
+        s.videoLesson(4260,true);
+        s.videoLesson(10000,false);
+        s.event(10025,true,"b","Video");
+        expect(s,10500,"b",false);
+        s.event(11000,false,"b","Video");
+        s.videoLesson(11030,true);
+        s.event(11075,false,"b","Video");
+        expect(s,12000,"b",false);
+        s.videoLesson(13000,false);
+        s.event(13050,true,"home","Launcher");
+        expect(s,13200,null,false);
+        s.videoLesson(14000,true);
+        expect(s,14500,null,false);
         System.out.println("PASS: delayed, overlapping and out-of-order usage events, app exits and re-entry");
     }
 }

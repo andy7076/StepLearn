@@ -38,6 +38,10 @@
             android:taskAffinity="cn.step.learn.shortcut" android:excludeFromRecents="true"
             android:configChanges="screenSize|orientation|keyboardHidden|smallestScreenSize"
             android:noHistory="true" />
+        <activity android:name=".VideoLessonActivity" android:exported="false"
+            android:taskAffinity="cn.step.learn.video" android:excludeFromRecents="true"
+            android:configChanges="screenSize|orientation|keyboardHidden|smallestScreenSize"
+            android:noHistory="true" android:theme="@style/Theme.Step.Video" />
         <service android:name=".GuardStatusService" android:exported="false"
             android:foregroundServiceType="specialUse" android:stopWithTask="false">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"

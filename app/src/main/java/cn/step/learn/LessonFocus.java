@@ -11,6 +11,7 @@ import android.os.SystemClock;
 /** Best-effort audio focus for one visible guard lesson. All calls run on the main thread. */
 final class LessonFocus {
     private static final long STARTUP_MS = 2000, RETRY_MS = 35;
+    private static final long HOME_TRANSITION_MS = 1400;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final Runnable retry = this::retryOnce;
     private final AudioManager audio;
@@ -85,7 +86,7 @@ final class LessonFocus {
         };
         // Home becomes visible before the player's onStop. Returning focus
         // immediately on cancel can restart a video during that animation.
-        if (leavingApp) main.postDelayed(abandon,600);
+        if (leavingApp) main.postDelayed(abandon,HOME_TRANSITION_MS);
         else abandon.run();
     }
 }
