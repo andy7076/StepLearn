@@ -6,11 +6,11 @@ import java.util.Set;
 /** Main thread, in-memory only. A completed visit belongs to a package, not a screen. */
 final class Visits {
     static final Visits current = new Visits();
-    static final int DEFAULT_MINUTES = 5;
+    static final int DEFAULT_MINUTES = 30;
 
     static int minutes(int saved) {
         // Previous versions used -1 for every switch and 0 for a single visit.
-        return saved==15 || saved==30 || saved==60 ? saved : DEFAULT_MINUTES;
+        return saved==5 || saved==15 || saved==30 || saved==60 ? saved : DEFAULT_MINUTES;
     }
     private final Set<String> passed = new HashSet<>();
     private String shortcut;

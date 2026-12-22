@@ -4,7 +4,8 @@ import java.util.Set;
 
 public final class VisitsTest {
     public static void main(String[] args) {
-        for (int old : new int[]{-1,0,4,999}) assert Visits.minutes(old)==5;
+        assert Visits.DEFAULT_MINUTES==30;
+        for (int old : new int[]{-1,0,4,999}) assert Visits.minutes(old)==30;
         for (int saved : new int[]{5,15,30,60}) assert Visits.minutes(saved)==saved;
         Visits visits = new Visits();
         // Seeing or cancelling a lesson never grants access.

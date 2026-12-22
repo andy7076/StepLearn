@@ -267,9 +267,11 @@ public final class MainActivity extends Activity {
         LinearLayout background = card(body);
         boolean notifications=Backup.notices(this);
         boolean show=Store.showStatus(this);
-        toggle(background,"在通知栏显示状态", !notifications ? "需要系统通知权限" :
-                statusRunning ? "可从通知栏暂停自动弹题" : "自动检测运行时显示",show && notifications,
-                this::changeNotification);
+        String noticeHint = statusRunning && show
+                ? "前台服务运行中，降低应用被系统清理的风险"
+                : "启用前台服务，降低应用被系统清理的风险";
+        if (!notifications) noticeHint += "。请允许通知以显示状态。";
+        toggle(background,"在通知栏显示状态",noticeHint,show && notifications,this::changeNotification);
         u.line(background,16);
         toggle(background,"从最近任务中隐藏", "避免上划清理导致检测中断",Store.closeOnLeave(this),
                 on->{Store.closeOnLeave(this,on);home();});
@@ -495,7 +497,7 @@ public final class MainActivity extends Activity {
         boolean ready=usage && overlay && notices;
         Sheet sheet=new Sheet("断开后继续弹题",
                 "无障碍断开或关闭后，改用「使用情况访问」识别应用，用悬浮窗弹题。无障碍恢复后自动切回。"
-                +"\n\n需要在通知栏显示状态，弹题可能稍慢且更耗电。仅在本机检测，不保存使用历史。"
+                +"\n\n为减少后台检测中断，会启用前台服务并显示常驻通知。弹题可能稍慢且更耗电。仅在本机检测，不保存使用历史。"
                 +(enabled && !independent ? "\n\n目前仅在无障碍开关仍开启时生效。" : ""));
         if (!ready) {
             requirement(sheet.body,"使用情况访问", usage);
@@ -546,7 +548,7 @@ public final class MainActivity extends Activity {
     private void changeNotification(boolean enabled) {
         if (!enabled && Store.backup(this)) {
             home();
-            Sheet sheet = new Sheet("关闭通知？","关闭后，无障碍断开时将无法自动弹题。已连接的无障碍服务不受影响。");
+            Sheet sheet = new Sheet("关闭通知？","关闭后会停止前台服务。无障碍服务连接时仍能自动弹题，断开后将无法继续弹题。");
             sheet.action("关闭通知",()->{Store.showStatus(this,false);home();},true);
             sheet.action("保留通知",()->{},false);
             sheet.show();
@@ -641,8 +643,8 @@ public final class MainActivity extends Activity {
                 new String[]{"1 个","3 个","5 个","10 个"},new int[]{1,3,5,10},Store.count(this));
     }
     private void pinShortcut() {
-        Sheet sheet = new Sheet("先学再开","从原图标打开，视频可能先响一下。点「先学习」或用带书本角标的桌面图标，答完题才启动应用。免测期内直接打开。"
-                +"\n\n添加后，把「先学·应用名」拖到常用位置即可。");
+        Sheet sheet = new Sheet("先学再开","点「先学习」，答题通过后打开应用。\n"
+                +"点「添加图标」，在桌面创建快捷方式。\n免测期内可直接打开应用。");
         for (String pkg : new TreeSet<>(Store.targets(this))) {
             LinearLayout item = u.add(sheet.body,u.pad(u.row(),10,8),8);
             item.setBackground(u.box(BG,16));

@@ -30,19 +30,19 @@
       <div class="pitch">
         <div class="version">
           <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M6 8 3.4 3.6a.7.7 0 0 1 1.2-.7l2.7 4.4a13 13 0 0 1 9.4 0l2.7-4.4a.7.7 0 0 1 1.2.7L18 8a11.7 11.7 0 0 1 6 9.8H0A11.7 11.7 0 0 1 6 8" /><circle cx="6.6" cy="13" r="1.2" fill="var(--paper)"/><circle cx="17.4" cy="13" r="1.2" fill="var(--paper)"/></svg>
-          Android 8.0+ <span>v1.5.6</span>
+          Android 8.0+ <span>v1.5.7</span>
         </div>
         <h1 id="headline">打开应用前，<br><em>先学一下<svg aria-hidden="true" viewBox="0 0 280 22" preserveAspectRatio="none"><path d="M3 9Q92 -3 269 5l-6 3 13 1-2 6 6 2Q159 10 0 21l5-6-5-1Z"/></svg></em>。</h1>
         <p class="lede">选几个容易刷个不停的应用。下次点开时，先练几句英语口语，或学几个单词、成语。答对小测验，再继续使用。</p>
         <div class="actions">
-          <a class="primary" href="./downloads/StepLearn-1.5.6.apk" download="StepLearn-1.5.6.apk">
+          <a class="primary" href="./downloads/StepLearn-1.5.7.apk" download="StepLearn-1.5.7.apk">
             <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2v13m-5-5 5 5 5-5M3 15v4a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-4"/></svg>
             下载安卓版
           </a>
           <a class="try" href="#practice">练一句口语 <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 5l14 14M6 19h13V6"/></svg></a>
         </div>
         <div class="alternate">
-          <a id="backup" href="https://cdn.jsdelivr.net/gh/andy7076/StepLearn@v1.5.6/docs/downloads/StepLearn-1.5.6.apk" download="StepLearn-1.5.6.apk">备用下载</a>
+          <a id="backup" href="https://cdn.jsdelivr.net/gh/andy7076/StepLearn@v1.5.7/docs/downloads/StepLearn-1.5.7.apk" download="StepLearn-1.5.7.apk">备用下载</a>
           <button type="button" id="copy" hidden>
             <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
             <span aria-live="polite">复制备用链接</span>
@@ -128,7 +128,7 @@
         <ol>
           <li><strong>安装 APK</strong>在安卓手机上打开下载的安装包，按系统提示安装。升级时直接覆盖安装，保留原有记录。</li>
           <li><strong>选择应用</strong>开启首页的「打开应用前先学习」，点「选择应用」，勾选想少刷的应用并保存。也可直接点「自由练习」试一轮。</li>
-          <li><strong>设置打开方式</strong>从原图标打开时想自动弹题，点「无障碍服务」并按提示开启，确认首页显示「已连接」。想在视频播放前就答题，点「先学再开」添加桌面图标。</li>
+          <li><strong>设置打开方式</strong>从原图标打开时想自动弹题，点「无障碍服务」并按提示开启，确认首页显示「已连接」。想先答题再启动应用，点「先学再开」添加桌面图标。</li>
         </ol>
       </div>
       <div id="faq">
@@ -161,7 +161,10 @@
         <details>
           <summary>能让视频先暂停，学完再接着看吗？</summary>
           <p>所有选中的应用都会在答题时尝试暂停播放，无需单独设置。学习时视频应用会暂时退到后台，通过后点「继续使用」调回原应用。若应用已被系统回收，会尝试重新打开。页面和播放进度能否恢复取决于播放器，支持后台播放的应用可能不会暂停。</p>
-          <p>从原图标、通知或链接进入，视频可能先响一下。想避免开屏出声，点首页「先学再开」，在抖音等应用旁点「先学习」，或点「添加图标」后从桌面的「先学·抖音」进入。通过测验并点「打开」后才启动应用。这两个入口都按主动启动处理，免测期内直接打开。</p>
+        </details>
+        <details>
+          <summary>如何先答题再打开应用？</summary>
+          <p>在首页点「先学再开」。点「先学习」，答题通过后打开应用。点「添加图标」，在桌面创建快捷方式。免测期内可直接打开应用。</p>
         </details>
         <details>
           <summary>听英语发音还需要装语音包吗？</summary>
@@ -171,7 +174,7 @@
         <details>
           <summary>刚答过题，再次打开还要学吗？</summary>
           <p>在「学习规则 → 免测时长」选择 5、15、30 或 60 分钟。通过后，免测期内重新启动同一应用也不用答题。到期后只在检测到重新启动时出题。切回后台应用或小窗不重测。</p>
-          <p>每个应用单独计时。升级时保留已选时长。原来选择「仅重新启动时学习」或「每次切回都要学」的用户，默认使用 5 分钟。系统有时无法区分重新启动和恢复窗口，未报告关闭时可能沿用上次通过状态。</p>
+          <p>每个应用单独计时，默认免测 30 分钟。升级时保留手动选择的时长。系统有时无法区分重新启动和恢复窗口，未报告关闭时可能沿用上次通过状态。</p>
         </details>
         <details>
           <summary>答错的词还能再练吗？</summary>
@@ -180,7 +183,8 @@
         <details>
           <summary>ColorOS 清理后台后，无障碍服务未连接怎么办？</summary>
           <p>重新打开「先学一下」。若系统开关仍开着，点「无障碍服务」旁的「去重新连接」，把系统设置里的「先学一下」关闭再打开。回到首页确认显示「已连接」。</p>
-          <p>首页「后台运行」里可开启「在通知栏显示状态」和「从最近任务中隐藏」，减少误清理。也可以点「后台耗电设置」查看系统限制。系统强行停止仍可能中断自动弹题。</p>
+          <p>在首页「后台运行」里开启「在通知栏显示状态」。检测时会启用前台服务，降低应用被系统清理的风险。通知栏也可暂停弹题。</p>
+          <p>开启「从最近任务中隐藏」可减少上划误清理。点「后台耗电设置」可查看系统限制。强行停止应用仍会中断自动弹题。</p>
         </details>
         <details>
           <summary>无障碍断开或关闭后，还能自动弹题吗？</summary>
