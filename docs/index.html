@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#fafaf3">
-  <meta name="description" content="先学一下 StepLearn 是一款安卓学习工具。打开选中的应用时，先补全英语对话或做词义小测，答对再继续。内置 1,000 个英语词条和 30 个成语，支持离线学习和错题复习。">
+  <meta name="description" content="先学一下 StepLearn 是一款安卓学习工具。从桌面快捷方式进入，先补全英语对话或做词义小测，答对再打开应用。内置 1,000 个英语词条和 30 个成语，支持离线学习和错题复习。">
   <meta name="referrer" content="no-referrer">
   <title>先学一下 StepLearn · 打开应用前，练口语、学单词</title>
   <link rel="icon" type="image/svg+xml" href="./assets/icon.svg">
@@ -30,19 +30,19 @@
       <div class="pitch">
         <div class="version">
           <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M6 8 3.4 3.6a.7.7 0 0 1 1.2-.7l2.7 4.4a13 13 0 0 1 9.4 0l2.7-4.4a.7.7 0 0 1 1.2.7L18 8a11.7 11.7 0 0 1 6 9.8H0A11.7 11.7 0 0 1 6 8" /><circle cx="6.6" cy="13" r="1.2" fill="var(--paper)"/><circle cx="17.4" cy="13" r="1.2" fill="var(--paper)"/></svg>
-          Android 8.0+ <span>v1.5.7</span>
+          Android 8.0+ <span>v1.6.0</span>
         </div>
         <h1 id="headline">打开应用前，<br><em>先学一下<svg aria-hidden="true" viewBox="0 0 280 22" preserveAspectRatio="none"><path d="M3 9Q92 -3 269 5l-6 3 13 1-2 6 6 2Q159 10 0 21l5-6-5-1Z"/></svg></em>。</h1>
-        <p class="lede">选几个容易刷个不停的应用。下次点开时，先练几句英语口语，或学几个单词、成语。答对小测验，再继续使用。</p>
+        <p class="lede">给常用应用添加一个带书本角标的桌面图标。点它先练一句口语、学几个单词或成语，通过小测验后再打开应用。</p>
         <div class="actions">
-          <a class="primary" href="./downloads/StepLearn-1.5.7.apk" download="StepLearn-1.5.7.apk">
+          <a class="primary" href="./downloads/StepLearn-1.6.0.apk" download="StepLearn-1.6.0.apk">
             <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2v13m-5-5 5 5 5-5M3 15v4a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-4"/></svg>
             下载安卓版
           </a>
           <a class="try" href="#practice">练一句口语 <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 5l14 14M6 19h13V6"/></svg></a>
         </div>
         <div class="alternate">
-          <a id="backup" href="https://cdn.jsdelivr.net/gh/andy7076/StepLearn@v1.5.7/docs/downloads/StepLearn-1.5.7.apk" download="StepLearn-1.5.7.apk">备用下载</a>
+          <a id="backup" href="https://cdn.jsdelivr.net/gh/andy7076/StepLearn@v1.6.0/docs/downloads/StepLearn-1.6.0.apk" download="StepLearn-1.6.0.apk">备用下载</a>
           <button type="button" id="copy" hidden>
             <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
             <span aria-live="polite">复制备用链接</span>
@@ -71,9 +71,9 @@
             <path fill="#fffdf3" d="M160 225q1 24 23 26-23 5-23 28-4-24-25-28 21-3 25-26Z"/>
           </svg>
           <div class="device" aria-live="polite">
-            <img src="./assets/study.png" alt="「邀约与闲聊」学习卡展示 how's it going 的美式音标及问候对话" width="1080" height="2340" fetchpriority="high">
+            <img src="./assets/study.png" alt="打开 Clock 前，在「邀约与闲聊」学习卡上查看 how's it going 的美式音标和问候对话" width="1080" height="2340" fetchpriority="high">
             <img src="./assets/quiz.png" alt="「邀约与闲聊」小测验中，从四个英语短语里选出 how's it going 补全回应" width="1080" height="2340" hidden>
-            <img src="./assets/passed.png" alt="全部答对后，点继续使用即可回到原应用" width="1080" height="2340" hidden>
+            <img src="./assets/passed.png" alt="全部答对后，点「打开 Clock」启动应用" width="1080" height="2340" hidden>
           </div>
           <img class="mascot" src="./assets/reader.svg" width="200" height="170" alt="">
         </div>
@@ -124,73 +124,51 @@
 
     <section class="wrap resources section-grid">
       <div id="guide">
-        <h2>安装与使用</h2>
+        <h2>添加第一个桌面图标</h2>
         <ol>
-          <li><strong>安装 APK</strong>在安卓手机上打开下载的安装包，按系统提示安装。升级时直接覆盖安装，保留原有记录。</li>
-          <li><strong>选择应用</strong>开启首页的「打开应用前先学习」，点「选择应用」，勾选想少刷的应用并保存。也可直接点「自由练习」试一轮。</li>
-          <li><strong>设置打开方式</strong>从原图标打开时想自动弹题，点「无障碍服务」并按提示开启，确认首页显示「已连接」。想先答题再启动应用，点「先学再开」添加桌面图标。</li>
+          <li><strong>安装先学一下</strong>在安卓手机上打开 APK，按提示安装。想先试一轮，点首页的「自由练习」。</li>
+          <li><strong>选一个应用</strong>在首页「桌面图标」下点「添加图标」或「添加」，选好应用，在系统桌面确认添加。</li>
+          <li><strong>试试新图标</strong>点带绿色书本角标的「先学·应用名」，通过测验后点「打开」。中途点「取消打开」就不会启动应用。</li>
+          <li><strong>收起原图标</strong>确认新图标可用后，将它放到常用位置。回到先学一下，点「如何收起原图标」可查看操作步骤。<a href="./assets/organize.png">查看图标对照图</a></li>
         </ol>
       </div>
       <div id="faq">
         <h2>常见问题</h2>
         <details>
-          <summary>如何暂停自动弹题？</summary>
-          <p>关闭首页的「打开应用前先学习」，或在通知栏点「暂停自动弹题」。这会停止所有自动弹题并结束本次免测。应用名单和学习记录会保留。</p>
+          <summary>桌面上怎样只留一个图标？</summary>
+          <p>原图标由系统桌面管理，先学一下无法自动隐藏。长按原图标，选「移除」或「从桌面移除」，这样会保留原应用。请勿选择「卸载」。<a href="https://support.google.com/android/answer/9450271?hl=zh-Hans">查看 Android 说明</a></p>
+          <p>没有「移除」时，可把原图标收进文件夹。一加或其他 ColorOS 手机也可在设置中搜索「抽屉模式」，切换后再长按原图标。想恢复时，从应用抽屉拖回桌面即可。</p>
         </details>
         <details>
-          <summary>安装时提示开发者未验证，或者系统拒绝授权怎么办？</summary>
-          <p>个人试用包沿用本地证书签名。系统可能提示开发者身份未经平台认证，并限制无障碍授权。请核对下载来源，阅读<a href="https://support.google.com/android/answer/12623953?hl=zh-Hans">安卓受限制设置说明</a>，再决定是否授权。不需要卸载、清空数据或关闭手机安全防护。也可只使用「先学再开」桌面入口。</p>
+          <summary>哪些方式打开应用会出题？</summary>
+          <p>点「先学·应用名」会先进入学习。从原图标、应用抽屉、搜索或消息通知都能直接打开应用。先学一下无需常驻后台。</p>
         </details>
         <details>
-          <summary>为什么需要无障碍服务？</summary>
-          <p>服务通过窗口切换事件识别当前应用，在选中的应用上显示学习页。它不读取屏幕文字，也不截屏。你可以点「返回桌面」放弃这一轮，或在系统设置中随时关闭服务。</p>
-          <p>从原图标进入时，学习页在应用进入前台后才会显示。按返回键或侧滑返回会回到桌面，未通过的应用不会被放行。</p>
+          <summary>刚答过题，再点图标还要学吗？</summary>
+          <p>通过测验并打开应用后，默认免测 30 分钟。每个应用单独计时，期间再次点图标可直接打开。到期后，下次点学习图标才会出题。可在「学习规则 → 免测时长」选择 5、15、30 或 60 分钟。</p>
         </details>
         <details>
-          <summary>学习时状态栏会显示什么？</summary>
-          <p>学习和答题时会尽量隐藏顶部状态栏。系统导航仍可使用，也可通过系统手势临时调出状态栏。</p>
+          <summary>怎样暂停答题或移除图标？</summary>
+          <p>在「学习规则」里关闭「打开前答题」，快捷方式会保留书本角标，点击直接打开应用。想恢复答题，再打开这个开关。</p>
+          <p>只取消一个应用时，点列表中的应用，选「移出列表」。仍留在桌面的快捷方式会变为「直达·应用名」。想删除它，请在桌面上长按移除。</p>
         </details>
         <details>
-          <summary>记录存在哪里？什么时候联网？</summary>
-          <p>应用名单、学习进度和错题保存在手机里。学习和测验可离线完成，检查更新和下载新版时需要联网。卸载或清除应用数据会丢失记录。</p>
-        </details>
-        <details>
-          <summary>可以替换原应用的桌面图标吗？</summary>
-          <p>系统桌面管理原图标。第一次请将原图标移到文件夹，把「先学·应用名」放到惯用位置。取消选择该应用或关闭首页总开关后，快捷方式会切换为应用原名和图案，点击直接打开。重新启用后恢复学习入口。系统可能保留快捷方式角标。</p>
-        </details>
-        <details>
-          <summary>能让视频先暂停，学完再接着看吗？</summary>
-          <p>所有选中的应用都会在答题时尝试暂停播放，无需单独设置。学习时视频应用会暂时退到后台，通过后点「继续使用」调回原应用。若应用已被系统回收，会尝试重新打开。页面和播放进度能否恢复取决于播放器，支持后台播放的应用可能不会暂停。</p>
-        </details>
-        <details>
-          <summary>如何先答题再打开应用？</summary>
-          <p>在首页点「先学再开」。点「先学习」，答题通过后打开应用。点「添加图标」，在桌面创建快捷方式。免测期内可直接打开应用。</p>
-        </details>
-        <details>
-          <summary>听英语发音还需要装语音包吗？</summary>
-          <p>1,000 个英语词条都标有美式音标。单词、短语、例句和对话的美式发音都已内置，点小喇叭即可离线播放。填空题作答后会显示音标。</p>
+          <summary>听英语发音需要装语音包吗？</summary>
+          <p>1,000 个英语词条都标有美式音标。单词、短语、例句和对话的美式发音已内置，点小喇叭即可离线播放。填空题作答后会显示音标。</p>
           <audio controls preload="none" aria-label="试听单词和例句的美式发音" style="max-width:100%" src="./assets/pronunciation.mp3"></audio>
-        </details>
-        <details>
-          <summary>刚答过题，再次打开还要学吗？</summary>
-          <p>在「学习规则 → 免测时长」选择 5、15、30 或 60 分钟。通过后，免测期内重新启动同一应用也不用答题。到期后只在检测到重新启动时出题。切回后台应用或小窗不重测。</p>
-          <p>每个应用单独计时，默认免测 30 分钟。升级时保留手动选择的时长。系统有时无法区分重新启动和恢复窗口，未报告关闭时可能沿用上次通过状态。</p>
         </details>
         <details>
           <summary>答错的词还能再练吗？</summary>
           <p>错题会在这轮测验的最后再考，也会收进「错题本」。在错题本里复习时，第一次就答对的词会在完成本轮后移除。</p>
         </details>
         <details>
-          <summary>ColorOS 清理后台后，无障碍服务未连接怎么办？</summary>
-          <p>重新打开「先学一下」。若系统开关仍开着，点「无障碍服务」旁的「去重新连接」，把系统设置里的「先学一下」关闭再打开。回到首页确认显示「已连接」。</p>
-          <p>在首页「后台运行」里开启「在通知栏显示状态」。检测时会启用前台服务，降低应用被系统清理的风险。通知栏也可暂停弹题。</p>
-          <p>开启「从最近任务中隐藏」可减少上划误清理。点「后台耗电设置」可查看系统限制。强行停止应用仍会中断自动弹题。</p>
+          <summary>升级后要重新添加图标吗？</summary>
+          <p>覆盖安装会保留学习进度、规则和错题。已添加的快捷方式可继续使用。旧版只选过、还没有添加桌面图标的应用会留在列表中，点旁边的「添加图标」即可。</p>
+          <p>在首页点「检查更新」可手动升级。若系统显示开发者身份未验证，请先核对下载来源。卸载或清除应用数据会丢失记录。</p>
         </details>
         <details>
-          <summary>无障碍断开或关闭后，还能自动弹题吗？</summary>
-          <p>选好应用后点首页「断开后继续弹题」，按提示允许使用情况访问、悬浮窗和通知，再点「允许并开启」。旧版用户若看到「仅限已授权」，点「无障碍关闭时也继续弹题」。</p>
-          <p>打开所选应用测试，回到首页查看是否已弹出学习页。若上次免测，可点「断开后继续弹题」→「下次打开时重新出题」。无障碍恢复后自动切回。关闭通知或撤销所需权限会停止断开后的检测。</p>
-          <p>无障碍断开时，应用只在本机检查刚发生的应用切换，用悬浮窗显示学习页。锁屏或熄屏时不检查，不保存使用历史。学习页可能稍晚出现，耗电也可能略有增加。</p>
+          <summary>需要哪些权限？学习记录存在哪里？</summary>
+          <p>学习记录仅存于本机。学习、测验、发音和错题复习都可离线使用。安装包仅声明联网和请求安装应用两项权限，供手动检查、下载和安装新版使用。</p>
         </details>
       </div>
     </section>

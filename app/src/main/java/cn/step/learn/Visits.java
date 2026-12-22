@@ -1,56 +1,30 @@
 package cn.step.learn;
 
-import java.util.HashSet;
-import java.util.Set;
-
-/** Main thread, in-memory only. A completed visit belongs to a package, not a screen. */
+/** Decisions for an explicit shortcut tap. No application lifecycle tracking. */
 final class Visits {
-    static final Visits current = new Visits();
     static final int DEFAULT_MINUTES = 30;
+    enum Route { REJECT, STUDY, OPEN }
+
+    private Visits() {}
 
     static int minutes(int saved) {
-        // Previous versions used -1 for every switch and 0 for a single visit.
+        // Previous versions used -1 and 0 for non-timed policies.
         return saved==5 || saved==15 || saved==30 || saved==60 ? saved : DEFAULT_MINUTES;
     }
-    private final Set<String> passed = new HashSet<>();
-    private String shortcut;
-    private long shortcutExpiry;
 
-    void keep(Set<String> selected) {
-        passed.retainAll(selected);
-        if (shortcut != null && !selected.contains(shortcut)) shortcut = null;
+    static long deadline(long now, int minutes) {
+        return now + minutes * 60_000L;
     }
 
-    void clear() {
-        passed.clear();
-        shortcut = null;
+    static boolean validPass(int recordedBoot, int currentBoot, int minutes, long now, long expires) {
+        return currentBoot >= 0 && currentBoot == recordedBoot && minutes > 0
+                && expires > now && expires - now <= minutes * 60_000L;
     }
 
-    void closed(String pkg) {
-        passed.remove(pkg);
-        if (pkg.equals(shortcut)) shortcut = null;
-    }
-
-    void pass(String pkg) { passed.add(pkg); }
-
-    // A timer exempts a new launch. It never ends the current visit and it
-    // doesn't slide forward when a user comes back from another application.
-    boolean resume(String pkg,boolean newLaunch,long now,long expiry) {
-        if (consume(pkg,now) || now < expiry) passed.add(pkg);
-        else if (newLaunch) passed.remove(pkg);
-        return passed.contains(pkg);
-    }
-
-    // A successful shortcut quiz opens one specific application. Its first
-    // launch signal must not trigger a second quiz in the overlay.
-    void handoff(String pkg, long now) {
-        shortcut = pkg;
-        shortcutExpiry = now + 8_000;
-    }
-
-    boolean consume(String pkg,long now) {
-        if (!pkg.equals(shortcut)) return false;
-        shortcut = null;
-        return now < shortcutExpiry;
+    static Route route(boolean selected, boolean enabled, boolean pinned, boolean exempt) {
+        // A disabled or removed entry may still be on the user's home screen.
+        // Only a known pinned shortcut may launch it without a selected target.
+        if (!selected || !enabled) return pinned ? Route.OPEN : Route.REJECT;
+        return exempt ? Route.OPEN : Route.STUDY;
     }
 }

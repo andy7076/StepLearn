@@ -7,7 +7,6 @@ import android.graphics.Color;
 import android.graphics.Insets;
 import android.graphics.drawable.ColorDrawable;
 import android.os.*;
-import android.provider.Settings;
 import android.view.*;
 import android.widget.*;
 import java.util.*;
@@ -21,29 +20,20 @@ public final class MainActivity extends Activity {
     private UpdateManager updates;
     private Page current;
     private int homeScrollY;
-    private GuardState state;
-    private boolean watchingSettings;
-    private boolean hadSystemStop;
-    private boolean statusRunning;
-    private boolean openingSettings, configuringBackup;
-    private final GuardState.Connection connection=new GuardState.Connection();
-    private final Runnable connectionTimeout = () -> {
-        if (current == Page.HOME && state == GuardState.WAITING && !isFinishing()) home();
-    };
+    // Only a successful pin callback or a fresh launcher query can confirm a shortcut.
+    private Set<String> pinned = Collections.emptySet();
+    private boolean pinsKnown, resumed, expanded;
+    private int pinQuery;
+    private String requestedPin, guideFor;
     private enum Page { HOME, APPS, REVIEW, PRACTICE }
 
     @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         if (savedInstanceState != null) homeScrollY = savedInstanceState.getInt("homeScrollY");
-        if (Build.VERSION.SDK_INT >= 30 && !Store.everConnected(this)) {
-            try {
-                for (android.app.ApplicationExitInfo previous :
-                        getSystemService(android.app.ActivityManager.class)
-                            .getHistoricalProcessExitReasons(getPackageName(),0,8)) {
-                    String reason = previous.getDescription();
-                    if (reason != null && reason.contains("o-stop(")) { hadSystemStop = true; break; }
-                }
-            } catch (RuntimeException ignored) { /* Some ROMs do not retain exit history. */ }
+        if (savedInstanceState!=null) {
+            requestedPin=savedInstanceState.getString("requestedPin");
+            guideFor=savedInstanceState.getString("guideFor");
+            expanded=savedInstanceState.getBoolean("expanded");
         }
         u = new Ui(this);
         updates = new UpdateManager(this);
@@ -64,6 +54,9 @@ public final class MainActivity extends Activity {
     }
     @Override protected void onSaveInstanceState(Bundle state) {
         state.putInt("homeScrollY", homeScrollY);
+        state.putString("requestedPin",requestedPin);
+        state.putString("guideFor",guideFor);
+        state.putBoolean("expanded",expanded);
         super.onSaveInstanceState(state);
     }
     @Override public void onBackPressed() { handleBack(); }
@@ -72,86 +65,69 @@ public final class MainActivity extends Activity {
         else if (practice != null) practice.exit();
         else home();
     }
-    private void closePage() {
-        // Finish our own activity, without asking the launcher to clean up the package.
-        if (isTaskRoot() && !protectedTask()) finishAndRemoveTask();
-        else finish();
-    }
-    private GuardState guardState() {
-        boolean configuredBefore = Store.everConnected(this) || (hadSystemStop && !Store.targets(this).isEmpty());
-        GuardState next = GuardState.resolve(GateService.connected(),GateService.authorized(this),
-                configuredBefore,!Store.enabled(this),!Store.targets(this).isEmpty());
-        return connection.display(next,SystemClock.elapsedRealtime(),
-                GuardStatusService.usingBackup() ? GuardStatusService.backupState() : null);
-    }
-    private final Runnable update = () -> {
-        if (isFinishing()) return;
-        applyRecentTaskChoice();
-        if (current == Page.HOME &&
-                (state != guardState() || statusRunning != GuardStatusService.running())) home();
-    };
-    private final android.database.ContentObserver accessObserver =
-            new android.database.ContentObserver(new Handler(Looper.getMainLooper())) {
-        @Override public void onChange(boolean selfChange) {
-            GuardStatusService.sync(MainActivity.this);
-            update.run();
-        }
-    };
+    private void closePage() { finish(); }
+
     @Override protected void onResume() {
         super.onResume();
-        openingSettings=false;
+        resumed=true;
         updates.onResume();
         StudyShortcut.sync(this);
-        GateService.listen(update);
-        try {
-            getContentResolver().registerContentObserver(
-                    Settings.Secure.getUriFor(Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES),
-                    false,accessObserver);
-            watchingSettings=true;
-        } catch (SecurityException ignored) { /* Binding callbacks still work. */ }
-        GuardStatusService.sync(this);
-        if (current == Page.HOME) home();
-        else if (current == Page.REVIEW) review();
-        applyRecentTaskChoice();
-        if (configuringBackup) {
-            configuringBackup=false;
-            root.post(()->{ if (!isFinishing() && !isDestroyed() && current==Page.HOME) backupOptions(); });
-        }
+        if (current==Page.HOME) home();
+        else if (current==Page.REVIEW) review();
+        refreshPins();
+        showPendingGuide();
     }
     @Override protected void onPause() {
-        root.removeCallbacks(connectionTimeout);
-        GateService.unlisten(update);
-        if (watchingSettings) getContentResolver().unregisterContentObserver(accessObserver);
-        watchingSettings=false;
+        resumed=false;
         super.onPause();
     }
-    private boolean protectedTask() {
-        return GuardState.hideTask(Store.closeOnLeave(this), Store.enabled(this),
-                !Store.targets(this).isEmpty(), GateService.connected(), GateService.authorized(this),
-                GuardStatusService.usingBackup());
+
+    private void refreshPins() {
+        int query=++pinQuery;
+        StudyShortcut.loadPinned(this,found->{
+            if (query!=pinQuery || isFinishing() || isDestroyed()) return;
+            pinsKnown=found!=null;
+            pinned=pinsKnown ? new HashSet<>(found) : Collections.emptySet();
+            if (requestedPin!=null && pinsKnown && pinned.contains(requestedPin))
+                confirmed(requestedPin);
+            else if (resumed && current==Page.HOME) home();
+        });
     }
-    private void applyRecentTaskChoice() {
-        // Exclude this task consistently. Finishing it is a separate decision.
-        boolean close = protectedTask();
-        try {
-            for (android.app.ActivityManager.AppTask task :
-                    getSystemService(android.app.ActivityManager.class).getAppTasks()) {
-                android.app.ActivityManager.RecentTaskInfo info = task.getTaskInfo();
-                if (info != null && (Build.VERSION.SDK_INT>=29 ? info.taskId : info.id) == getTaskId()) {
-                    task.setExcludeFromRecents(close);
-                    break;
-                }
-            }
-        } catch (IllegalArgumentException | SecurityException ignored) { /* Task already closing. */ }
+
+    private void addIcon(String pkg) {
+        Set<String> apps=Store.targets(this);
+        if (apps.add(pkg)) Store.select(this,apps);
+        homeScrollY=0;
+        expanded=apps.size()>4;
+        requestedPin=pkg;
+        home();
+        // Also handles a shortcut still on the desktop after removal from our list.
+        if (pinsKnown && pinned.contains(pkg)) {
+            confirmed(pkg);
+            return;
+        }
+        StudyShortcut.pin(this,pkg,()->confirmed(pkg));
     }
-    @Override protected void onStop() {
-        super.onStop();
-        if (current==Page.HOME && !isFinishing() && !isChangingConfigurations()
-                && !isInMultiWindowMode() && !openingSettings && !updates.isBusy()
-                && !configuringBackup && protectedTask()
-                && !getSystemService(android.app.KeyguardManager.class).isKeyguardLocked()
-                && getSystemService(PowerManager.class).isInteractive()) closePage();
+
+    private void confirmed(String pkg) {
+        if (isDestroyed() || isFinishing() || !Store.targets(this).contains(pkg)) return;
+        pinQuery++;
+        pinned=new HashSet<>(pinned);
+        pinned.add(pkg);
+        if (pkg.equals(requestedPin)) {
+            guideFor=pkg;
+            requestedPin=null;
+        }
+        if (resumed && current==Page.HOME) home();
+        showPendingGuide();
     }
+    private void showPendingGuide() {
+        if (!resumed || current!=Page.HOME || guideFor==null || updates.isBusy()) return;
+        String pkg=guideFor;
+        guideFor=null;
+        if (Store.targets(this).contains(pkg)) organize(pkg,true);
+    }
+
     @Override protected void onDestroy() {
         updates.dispose();
         if (practice != null) practice.dispose();
@@ -171,7 +147,6 @@ public final class MainActivity extends Activity {
             }
         }
         current = which;
-        if (which != Page.HOME) applyRecentTaskChoice();
         return u.mount(root);
     }
     private void home() {
@@ -189,69 +164,13 @@ public final class MainActivity extends Activity {
         u.tap(notes,WHITE,24,this::review);
 
         hero(body);
-        state = guardState();
-        applyRecentTaskChoice();
-        root.removeCallbacks(connectionTimeout);
-        if (state==GuardState.WAITING)
-            root.postDelayed(connectionTimeout,connection.remaining(SystemClock.elapsedRealtime()));
-        statusRunning = GuardStatusService.running();
-        Set<String> selected = Store.targets(this);
-        LinearLayout title = section(body,"打开应用前先学习");
-        boolean paused = state == GuardState.PAUSED;
-        boolean fallback = GuardStatusService.usingBackup();
-        Switch master = u.fit(title,new Switch(this));
-        master.setMinHeight(u.d(44));
-        master.setContentDescription("打开应用前先学习");
-        master.setChecked(!paused);
-        master.setOnCheckedChangeListener((v,on)->{
-            Store.enable(this,on);
-            home();
-            if (on && selected.isEmpty()) picker();
-        });
-        LinearLayout a = card(body);
-        LinearLayout entry = row(a, "apps", "选择应用", MINT, GREEN, this::picker);
-        if (!selected.isEmpty()) {
-            int n = 0;
-            for (String pkg : new TreeSet<>(selected)) {
-                if (++n > 3) break;
-                u.add(entry,u.appIcon(pkg),22,22,0,0);
-                u.gap(entry,4);
-            }
-        }
-        value(entry, selected.isEmpty() ? "去选择" : selected.size()+" 个", selected.isEmpty() ? GREEN : MUTED);
-        if (paused) {
-            hint(a,"已关闭。打开应用时不会弹题，名单和学习记录已保留。",false);
-        } else if (selected.isEmpty()) {
-            hint(a,"选好应用后，设置打开时自动弹题，或添加先答题再打开的桌面图标。",false);
-        } else {
-            u.line(a,65);
-            value(row(a,"book","先学再开",MINT,GREEN,this::pinShortcut),"添加桌面图标",GREEN);
-            boolean connected=GateService.connected();
-            boolean authorized=Boolean.TRUE.equals(GateService.authorized(this));
-            u.line(a,65);
-            value(row(a,"shield","无障碍服务",0xfff0eafd,0xff7759ac,
-                            connected || authorized ? this::settings : this::permission),
-                    connected ? "已连接" : state==GuardState.WAITING ? "连接中" :
-                    authorized ? "去重新连接" : "去开启",connected ? MUTED : GREEN);
-            if (!connected) {
-                String help = authorized ? "系统开关已开，但服务未连接。点上方「去重新连接」，将「先学一下」关闭再打开。" :
-                        fallback ? "无障碍未开启，正在用使用情况访问检测应用。" :
-                        "从原图标打开时还不会弹题。请开启无障碍服务，或在下方设置断开后继续弹题。";
-                hint(a,state==GuardState.WAITING ? "正在等待系统连接…" : help,!fallback && state!=GuardState.WAITING);
-            }
-            u.line(a,65);
-            boolean enabled=Store.backup(this);
-            boolean ready=enabled && Backup.ready(this);
-            boolean independent=Store.independent(this);
-            String mode=!enabled ? "去开启" : !ready ? "补全权限" :
-                    !independent ? "仅限已授权" : connected ? "已开启" : !fallback ? "重新启动" :
-                    state==GuardState.LIMITED ? "检查设置" : state==GuardState.BACKUP ? "已生效" : "检测中";
-            value(row(a,"dot","断开后继续弹题",MINT,GREEN,this::backupOptions),mode,
-                    ready && independent && (connected || fallback) ? MUTED : GREEN);
-            if (fallback) hint(a,GuardStatusService.backupDetail(),state==GuardState.LIMITED);
-        }
+        icons(body);
         section(body,"学习规则");
         LinearLayout b = card(body);
+        boolean enabled=Store.enabled(this);
+        toggle(b,"打开前答题",enabled ? "仅从学习图标打开时生效" : "已暂停，点学习图标将直接打开应用",enabled,
+                on->{Store.enable(this,on);home();});
+        u.line(b,16);
         value(row(b,"book","学习内容",0xffe3f1ff,0xff3971aa,this::chooseTopic), Store.TOPICS[Store.topic(this)],MUTED);
         u.line(b,65);
         value(row(b,"cards","每次学习",0xfffff0d6,0xffa9631d,this::chooseCount),Store.count(this)+" 个",MUTED);
@@ -263,20 +182,7 @@ public final class MainActivity extends Activity {
         }
         int min = Store.minutes(this);
         value(row(b,"time","免测时长",0xfffce7e4,0xffc05847,this::chooseMinutes),min+" 分钟",MUTED);
-        section(body,"后台运行");
-        LinearLayout background = card(body);
-        boolean notifications=Backup.notices(this);
-        boolean show=Store.showStatus(this);
-        String noticeHint = statusRunning && show
-                ? "前台服务运行中，降低应用被系统清理的风险"
-                : "启用前台服务，降低应用被系统清理的风险";
-        if (!notifications) noticeHint += "。请允许通知以显示状态。";
-        toggle(background,"在通知栏显示状态",noticeHint,show && notifications,this::changeNotification);
-        u.line(background,16);
-        toggle(background,"从最近任务中隐藏", "避免上划清理导致检测中断",Store.closeOnLeave(this),
-                on->{Store.closeOnLeave(this,on);home();});
-        u.line(background,16);
-        value(row(background,"info","后台耗电设置",0xffe3f1ff,0xff3971aa,this::appDetails),"打开应用信息",GREEN);
+        section(body,"更多");
         String version;
         try { version = getPackageManager().getPackageInfo(getPackageName(),0).versionName; }
         catch (android.content.pm.PackageManager.NameNotFoundException unavailable) { version = ""; }
@@ -284,25 +190,157 @@ public final class MainActivity extends Activity {
         value(row(more,"download","检查更新",MINT,GREEN,updates::check),"v"+version,GREEN);
         u.line(more,65);
         value(row(more,"info","关于先学一下",0xffe3f1ff,0xff3971aa,this::about),"项目主页",MUTED);
-        LinearLayout bottom = u.footer(page);
-        if (!paused && (state==GuardState.ACTIVE || fallback)) {
-            LinearLayout actions = u.add(bottom,u.row(),0);
-            TextView practice = u.fit(actions,u.pad(u.center(u.text("自由练习",16,GREEN,true)),17,14));
-            practice.setMinHeight(u.d(56));
-            u.tap(practice,MINT,19,()->practice(false));
-            u.gap(actions,10);
-            u.flex(actions,u.button("回到桌面",()->{
-                try { startActivity(VideoLessonActivity.homeIntent()); }
-                catch (ActivityNotFoundException | SecurityException ignored) { /* Close this page. */ }
-                closePage();
-            }));
-        } else u.add(bottom,u.button("自由练习",()->practice(false)),0);
+        u.add(u.footer(page),u.button("自由练习",()->practice(false)),0);
     }
 
-    private void hint(LinearLayout parent,String message,boolean warning) {
-        TextView note=u.add(parent,u.text(message,13,warning ? 0xff855217 : MUTED,false),0);
-        note.setPadding(u.d(16),0,u.d(16),u.d(14));
-        note.setLineSpacing(u.d(3),1);
+    private ImageView bookIcon(String pkg) {
+        ImageView icon=new ImageView(this);
+        android.graphics.drawable.Drawable preview=StudyShortcut.preview(this,pkg);
+        if (preview!=null) icon.setImageDrawable(preview);
+        else icon.setImageResource(R.mipmap.ic_launcher);
+        return icon;
+    }
+
+    private void icons(LinearLayout body) {
+        Set<String> selected=Store.targets(this);
+        LinearLayout title=section(body,"桌面图标");
+        if (selected.isEmpty()) {
+            LinearLayout intro=u.pad(card(body),17,16);
+            LinearLayout main=u.add(intro,u.row(),0);
+            u.add(main,u.tile("book",GREEN,MINT),48,48,0,0);
+            u.gap(main,14);
+            LinearLayout words=u.flex(main,u.col());
+            u.add(words,u.text("从桌面先学再开",17,INK,true),0);
+            TextView tip=u.add(words,u.text("为常用应用添加学习图标，答题通过后再打开。",14,MUTED,false),5);
+            tip.setLineSpacing(u.d(3),1);
+            LinearLayout add=u.add(intro,u.row(),16);
+            add.setGravity(Gravity.CENTER);
+            add.setMinimumHeight(u.d(50));
+            u.glyph(add,"plus",WHITE,20); u.gap(add,6);
+            u.fit(add,u.text("添加图标",16,WHITE,true));
+            u.tap(add,GREEN,16,this::picker);
+            return;
+        }
+        LinearLayout append=u.fit(title,u.pad(u.row(),12,9));
+        u.glyph(append,"plus",GREEN,18); u.gap(append,3);
+        u.fit(append,u.text("添加",15,GREEN,true));
+        u.tap(append,MINT,20,this::picker);
+
+        List<String> apps=new ArrayList<>(selected);
+        Map<String,String> names=new HashMap<>();
+        for (String pkg:apps) names.put(pkg,Store.label(this,pkg));
+        java.text.Collator order=java.text.Collator.getInstance(Locale.CHINA);
+        apps.sort((a,b)->{
+            int byPin=Boolean.compare(pinned.contains(a),pinned.contains(b));
+            return byPin!=0 ? byPin : order.compare(names.get(a),names.get(b));
+        });
+        LinearLayout list=card(body);
+        int size=expanded ? apps.size() : Math.min(4,apps.size());
+        String example=apps.get(0);
+        for (int i=0;i<apps.size();i++) {
+            String pkg=apps.get(i);
+            if (pinned.contains(pkg)) example=pkg;
+            if (i>=size) continue;
+            if (i>0) u.line(list,74);
+            iconRow(list,pkg,names.get(pkg));
+        }
+        if (apps.size()>4) {
+            u.line(list,16);
+            TextView more=u.add(list,u.center(u.text(expanded?"收起列表":"查看全部 "+apps.size()+" 个应用",14,GREEN,true)),0);
+            more.setMinHeight(u.d(48));
+            u.tap(more,Color.TRANSPARENT,16,()->{expanded=!expanded;home();});
+        }
+        String demo=example;
+        LinearLayout help=u.add(list,u.pad(u.row(),16,13),0);
+        u.glyph(help,"home",GREEN,18); u.gap(help,8);
+        u.flex(help,u.text("如何收起原图标",14,GREEN,true));
+        u.glyph(help,"next",GREEN,15);
+        u.tap(help,0xffe7f5ec,18,()->organize(demo,false));
+    }
+
+    private void iconRow(LinearLayout list,String pkg,String name) {
+        boolean present=pinned.contains(pkg);
+        boolean missing=getPackageManager().getLaunchIntentForPackage(pkg)==null;
+        LinearLayout line=u.add(list,u.pad(u.row(),15,10),0);
+        u.add(line,bookIcon(pkg),44,44,0,0);
+        u.gap(line,12);
+        LinearLayout words=u.flex(line,u.col());
+        u.add(words,u.single(u.text(name,16,INK,true)),0);
+        String info=missing ? "应用不可用" : present ? "已添加到桌面" : pinsKnown ? "尚未添加到桌面" : "请在桌面确认";
+        u.add(words,u.single(u.text(info,13,present && !missing ? GREEN : MUTED,false)),4);
+        u.gap(line,5);
+        if (!missing && !present) {
+            TextView pin=u.fit(line,u.pad(u.center(u.text("添加图标",14,GREEN,true)),11,8));
+            pin.setContentDescription("添加"+name+"的桌面图标");
+            pin.setMinHeight(u.d(42));
+            u.tap(pin,MINT,14,()->addIcon(pkg));
+        }
+        FrameLayout manage=u.add(line,new FrameLayout(this),40,44,0,0);
+        manage.addView(u.mark("more",MUTED),new FrameLayout.LayoutParams(u.d(23),u.d(23),Gravity.CENTER));
+        manage.setContentDescription("管理"+name);
+        u.tap(manage,Color.TRANSPARENT,18,()->manageIcon(pkg));
+        u.tap(line,Color.TRANSPARENT,18,()->manageIcon(pkg));
+    }
+
+    private void manageIcon(String pkg) {
+        String name=Store.label(this,pkg);
+        boolean present=pinned.contains(pkg);
+        boolean available=getPackageManager().getLaunchIntentForPackage(pkg)!=null;
+        Sheet sheet=new Sheet(name,!available ? "应用已卸载或不可用。移出列表后，可长按桌面上的快捷方式将它移除。" :
+                present ? "桌面图标名称为「先学·"+name+"」。要删除快捷方式，请在桌面长按它并选择「移除」。" :
+                "点「添加图标」并在桌面确认。原应用和数据都会保留。");
+        if (!present && available)
+            sheet.action("添加图标",()->addIcon(pkg),true);
+        if (available) sheet.action("如何收起原图标",()->organize(pkg,false),present);
+        sheet.action("移出列表",()->{
+            Sheet remove=new Sheet("移出「"+name+"」？","移出后不再要求答题。若桌面上还留有学习图标，它会改为「直达·"+name+"」。长按该图标可将它从桌面移除。");
+            remove.action("移出列表",()->{
+                Set<String> apps=Store.targets(this);
+                apps.remove(pkg);
+                Store.select(this,apps);
+                if (pkg.equals(requestedPin)) requestedPin=null;
+                home();
+            },true);
+            remove.action("取消",()->{},false);
+            remove.show();
+        },false);
+        sheet.show();
+    }
+
+    private void organize(String pkg,boolean added) {
+        String name=Store.label(this,pkg);
+        Sheet sheet=new Sheet(added?"学习图标已添加":"如何收起原图标",
+                "先试用带书本标记的「先学·"+name+"」，确认能打开应用后，再整理桌面。");
+        LinearLayout icons=u.add(sheet.body,u.row(),2);
+        exampleIcon(icons,u.appIcon(pkg),name,"移除原图标",false);
+        u.gap(icons,12);
+        exampleIcon(icons,bookIcon(pkg),"先学·"+name,"保留学习图标",true);
+        TextView tips=u.add(sheet.body,u.text("长按原图标，选择「移除」或「从桌面移除」。请勿选择「卸载」。",15,INK,true),18);
+        tips.setLineSpacing(u.d(4),1);
+        TextView detail=u.add(sheet.body,u.text("没有「移除」？可在系统设置中搜索「抽屉模式」，或把原图标移到不常用的文件夹。",14,MUTED,false),12);
+        detail.setLineSpacing(u.d(4),1);
+        TextView limit=u.add(sheet.body,u.text("从应用抽屉、搜索或通知打开时不会出题。",13,MUTED,false),10);
+        limit.setLineSpacing(u.d(3),1);
+        u.gap(sheet.body,8);
+        sheet.action("去桌面整理",()->{
+            try { startActivity(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }
+            catch (ActivityNotFoundException | SecurityException ignored) { closePage(); }
+        },true);
+        sheet.show();
+    }
+
+    private void exampleIcon(LinearLayout parent,ImageView icon,String name,String action,boolean keep) {
+        LinearLayout box=u.flex(parent,u.pad(u.col(),8,14));
+        box.setGravity(Gravity.CENTER_HORIZONTAL);
+        box.setBackground(u.box(keep?MINT:BG,18));
+        u.add(box,icon,54,54,0,0);
+        u.add(box,u.center(u.single(u.text(name,14,INK,true))),7);
+        LinearLayout caption=u.add(box,u.row(),7);
+        caption.setGravity(Gravity.CENTER);
+        int color=keep?GREEN:MUTED;
+        u.glyph(caption,keep?"check":"x",color,15); u.gap(caption,4);
+        u.fit(caption,u.text(action,13,color,true));
     }
 
     private void toggle(LinearLayout parent,String name,String detail,boolean on,java.util.function.Consumer<Boolean> change) {
@@ -336,21 +374,21 @@ public final class MainActivity extends Activity {
 
     private void hero(LinearLayout body) {
         LinearLayout h = u.add(body,u.row(),13);
-        h.setMinimumHeight(u.d(166)); h.setBackground(u.box(SUN,26)); h.setClipToOutline(true);
+        h.setMinimumHeight(u.d(144)); h.setBackground(u.box(SUN,26)); h.setClipToOutline(true);
         LinearLayout left = u.add(h,u.col(),0,WRAP,1.13f,0);
-        left.setPadding(u.d(21),u.d(19),0,u.d(20));
+        left.setPadding(u.d(20),u.d(15),0,u.d(15));
         u.add(left,u.text("今日已学",15,INK,true),0);
         LinearLayout total = u.add(left,u.row(),3);
         total.setGravity(Gravity.BOTTOM);
-        TextView num = u.fit(total,u.text(String.valueOf(Store.today(this,"learned")),52,INK,true));
+        TextView num = u.fit(total,u.text(String.valueOf(Store.today(this,"learned")),45,INK,true));
         num.setLetterSpacing(-.04f);
         TextView unit = u.fit(total,u.text("  个",16,INK,true));
         unit.setPadding(0,0,0,u.d(6));
         int days = Store.streak(this);
-        u.add(left,u.text("完成 "+Store.today(this,"rounds")+" 轮  ·  连续 "+days+" 天",13,0xff55471f,true),12);
+        u.add(left,u.text("完成 "+Store.today(this,"rounds")+" 轮  ·  连续 "+days+" 天",13,0xff55471f,true),8);
         ImageView art = new ImageView(this); art.setImageResource(R.drawable.reader);
         art.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        u.add(h,art,0,166,1f,0);
+        u.add(h,art,0,144,1f,0);
     }
     private LinearLayout section(LinearLayout body, String title) {
         LinearLayout line = u.add(body,u.row(),22);
@@ -376,11 +414,10 @@ public final class MainActivity extends Activity {
     }
     private void picker() {
         LinearLayout page = page(Page.APPS);
-        header(page,"选择应用");
-        new AppPicker(u,page,()->{
-            if (current != Page.APPS) return;
-            home();
-        });
+        header(page,"添加桌面图标");
+        Set<String> active=Store.targets(this);
+        active.retainAll(pinned);
+        new AppPicker(u,page,active,pkg->{if (current==Page.APPS) addIcon(pkg);});
     }
     private void header(LinearLayout page,String title) {
         LinearLayout head = u.add(page,u.pad(u.row(),10,7),4);
@@ -418,7 +455,6 @@ public final class MainActivity extends Activity {
     }
     private void practice(boolean review) {
         current = Page.PRACTICE;
-        applyRecentTaskChoice();
         Runnable done = review ? this::review : this::home;
         practice = new GateView(this,null,done,done,review);
         root.removeAllViews();
@@ -461,138 +497,17 @@ public final class MainActivity extends Activity {
         }
     }
 
-    private void permission() {
-        Sheet sheet = new Sheet("开启无障碍服务",
-                "用于识别你打开的应用并弹出学习页。只在本机处理，不读取屏幕内容。"
-                +"\n\n在系统设置中找到「先学一下」并打开开关。部分手机将它放在「已下载的应用」里。");
-        sheet.action("前往无障碍设置",this::settings,true);
-        sheet.action("系统不允许开启？",this::restrictedSettings,false);
-        sheet.show();
-    }
-    private void restrictedSettings() {
-        Sheet sheet = new Sheet("系统拒绝授权？",
-                "安装来源未经过系统核验时，手机可能限制无障碍权限。此权限敏感，仅在确认安装包来源并信任开发者时再授权。"
-                +"\n\n打开应用信息，在右上角菜单查看是否有「允许受限制的设置」。确认后返回系统无障碍设置，打开「先学一下」。"
-                +"\n\n没有该选项时请查看系统弹窗的帮助。无需卸载、清除数据或关闭手机安全防护。也可使用「先学再开」桌面入口。");
-        sheet.action("打开应用信息",()->systemPage(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                android.net.Uri.parse("package:"+getPackageName()))),true);
-        sheet.action("系统无障碍设置",this::settings,false);
-        sheet.show();
-    }
-    private void grantBackup(String action) {
-        configuringBackup=true;
-        try { systemPage(new Intent(action,android.net.Uri.parse("package:"+getPackageName()))); }
-        catch (ActivityNotFoundException | SecurityException unavailable) {
-            try { systemPage(new Intent(action)); }
-            catch (ActivityNotFoundException | SecurityException absent) {
-                configuringBackup=false;
-                Toast.makeText(this,"请在系统特殊应用权限中找到「先学一下」",Toast.LENGTH_LONG).show();
-            }
-        }
-    }
-    private void backupOptions() {
-        boolean usage=Backup.usage(this), overlay=Backup.overlay(this), notices=Backup.notices(this);
-        boolean enabled=Store.backup(this), independent=Store.independent(this);
-        boolean running=GuardStatusService.usingBackup();
-        boolean ready=usage && overlay && notices;
-        Sheet sheet=new Sheet("断开后继续弹题",
-                "无障碍断开或关闭后，改用「使用情况访问」识别应用，用悬浮窗弹题。无障碍恢复后自动切回。"
-                +"\n\n为减少后台检测中断，会启用前台服务并显示常驻通知。弹题可能稍慢且更耗电。仅在本机检测，不保存使用历史。"
-                +(enabled && !independent ? "\n\n目前仅在无障碍开关仍开启时生效。" : ""));
-        if (!ready) {
-            requirement(sheet.body,"使用情况访问", usage);
-            requirement(sheet.body,"悬浮窗", overlay);
-            requirement(sheet.body,"通知权限", notices);
-        }
-        if (!usage) {
-            sheet.action("允许使用情况访问",()->grantBackup(Settings.ACTION_USAGE_ACCESS_SETTINGS),true);
-        } else if (!overlay) {
-            sheet.action("允许显示悬浮窗",()->grantBackup(Settings.ACTION_MANAGE_OVERLAY_PERMISSION),true);
-        } else if (!notices) {
-            sheet.action("允许通知",()->{configuringBackup=true;requestNotices();},true);
-        } else if (!independent || !Store.showStatus(this) || (!GateService.connected() && !running)) {
-            String action=!Store.showStatus(this) ? "开启通知并继续弹题" : independent ?
-                    "重新启动检测" : enabled ? "无障碍关闭时也继续弹题" : "允许并开启";
-            sheet.action(action,()->{Store.backup(this,true,true);home();},true);
-        }
-        if (running) {
-            u.add(sheet.body,u.text(GuardStatusService.backupDetail(),14,INK,false),12);
-            sheet.action("下次打开时重新出题",()->{GuardStatusService.retryBackup(this);home();},independent && ready);
-        }
-        if (enabled) sheet.action("关闭此功能",()->{Store.backup(this,false,false);home();},false);
-        sheet.show();
-    }
-
-    private void requirement(LinearLayout box,String name,boolean granted) {
-        LinearLayout line=u.add(box,u.pad(u.row(),0,8),0);
-        u.flex(line,u.text(name,15,INK,true));
-        u.fit(line,u.text(granted ? "已允许" : "待开启",14,granted ? GREEN : MUTED,false));
-    }
     private void about() {
         Sheet sheet = new Sheet("先学一下 · StepLearn",
-                "应用名单、学习进度和错题仅保存在本机。学习和自动弹题无需网络。开启「断开后继续弹题」后，无障碍未连接或关闭时会检查近期应用切换，不保存使用历史。\n\n仅在你主动检查或下载更新时，应用才会访问发布站点和备用下载源。请求不附带应用名单、学习记录和设备标识。安装前会核验安装包和签名，最后由你在系统界面确认。");
+                "只有从带书本标记的桌面图标进入才会先答题。原应用仍可直接打开。学习不需要联网，也不在后台监测其他应用。"
+                +"\n\n学习记录、应用名单和错题只保存在本机。手动检查或下载更新时才会连接发布站点，安装前会核验安装包和签名。");
         sheet.action("打开项目主页",()->{
-            try { systemPage(new Intent(Intent.ACTION_VIEW,android.net.Uri.parse(UpdateSources.home()))); }
-            catch (ActivityNotFoundException ex) {
+            try { startActivity(new Intent(Intent.ACTION_VIEW,android.net.Uri.parse(UpdateSources.home()))); }
+            catch (ActivityNotFoundException | SecurityException ex) {
                 Toast.makeText(this,"未找到浏览器",Toast.LENGTH_SHORT).show();
             }
         },true);
-        sheet.action("返回",()->{},false);
         sheet.show();
-    }
-    private void systemPage(Intent intent) {
-        openingSettings=true;
-        applyRecentTaskChoice();
-        startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-    }
-    private void changeNotification(boolean enabled) {
-        if (!enabled && Store.backup(this)) {
-            home();
-            Sheet sheet = new Sheet("关闭通知？","关闭后会停止前台服务。无障碍服务连接时仍能自动弹题，断开后将无法继续弹题。");
-            sheet.action("关闭通知",()->{Store.showStatus(this,false);home();},true);
-            sheet.action("保留通知",()->{},false);
-            sheet.show();
-            return;
-        }
-        Store.showStatus(this,enabled);
-        if (enabled && !Backup.notices(this)) requestNotices();
-        home();
-    }
-    private void requestNotices() {
-        if (getSystemService(android.app.NotificationManager.class).areNotificationsEnabled()) {
-            try {
-                systemPage(new Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
-                        .putExtra(Settings.EXTRA_APP_PACKAGE,getPackageName())
-                        .putExtra(Settings.EXTRA_CHANNEL_ID,GuardStatusService.CHANNEL));
-                return;
-            } catch (ActivityNotFoundException | SecurityException ignored) { /* Use app notification settings. */ }
-        }
-        if (Build.VERSION.SDK_INT>=33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
-                != android.content.pm.PackageManager.PERMISSION_GRANTED
-                && !getPreferences(MODE_PRIVATE).getBoolean("asked",false)) {
-            getPreferences(MODE_PRIVATE).edit().putBoolean("asked",true).apply();
-            requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS},17);
-            return;
-        }
-        try {
-            systemPage(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-                    .putExtra(Settings.EXTRA_APP_PACKAGE,getPackageName()));
-        } catch (ActivityNotFoundException | SecurityException unavailable) { appDetails(); }
-    }
-    private void appDetails() {
-        try { systemPage(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                android.net.Uri.parse("package:"+getPackageName()))); }
-        catch (ActivityNotFoundException | SecurityException ex) { startActivity(new Intent(Settings.ACTION_SETTINGS)); }
-    }
-    private void settings() {
-        try {
-            Intent detail=new Intent("android.settings.ACCESSIBILITY_DETAILS_SETTINGS")
-                    .putExtra(Intent.EXTRA_COMPONENT_NAME,new ComponentName(this,GateService.class).flattenToString());
-            systemPage(detail);
-            return;
-        } catch (ActivityNotFoundException | SecurityException ignored) { }
-        try { systemPage(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)); }
-        catch (ActivityNotFoundException ex) { startActivity(new Intent(Settings.ACTION_SETTINGS)); }
     }
     private void options(String title,String detail,String key,String[] labels,int[] values,int active) {
         Sheet sheet = new Sheet(title,detail);
@@ -642,32 +557,8 @@ public final class MainActivity extends Activity {
         options("每次学习","每个词都要答对，答错的题会在本轮再次出现。","count",
                 new String[]{"1 个","3 个","5 个","10 个"},new int[]{1,3,5,10},Store.count(this));
     }
-    private void pinShortcut() {
-        Sheet sheet = new Sheet("先学再开","点「先学习」，答题通过后打开应用。\n"
-                +"点「添加图标」，在桌面创建快捷方式。\n免测期内可直接打开应用。");
-        for (String pkg : new TreeSet<>(Store.targets(this))) {
-            LinearLayout item = u.add(sheet.body,u.pad(u.row(),10,8),8);
-            item.setBackground(u.box(BG,16));
-            u.add(item,u.appIcon(pkg),32,32,0,0);
-            u.gap(item,8);
-            String name=Store.label(this,pkg);
-            u.flex(item,u.text(name,15,INK,true));
-            TextView launch=u.fit(item,u.pad(u.center(u.text("先学习",14,GREEN,true)),9,10));
-            launch.setMinHeight(u.d(44));
-            launch.setContentDescription("先学习再打开"+name);
-            u.tap(launch,Color.TRANSPARENT,14,()->{
-                sheet.dialog.dismiss();
-                startActivity(StudyShortcut.openIntent(this,pkg));
-            });
-            TextView pin=u.fit(item,u.pad(u.center(u.text("添加图标",14,GREEN,true)),10,10));
-            pin.setMinHeight(u.d(44));
-            pin.setContentDescription("添加"+name+"的桌面图标");
-            u.tap(pin,MINT,14,()->{sheet.dialog.dismiss(); StudyShortcut.pin(this,pkg);});
-        }
-        sheet.show();
-    }
     private void chooseMinutes() {
-        options("免测时长","通过后，在这段时间内重新启动同一应用也免测。到期后，下次重新启动才出题。切回后台应用或小窗不重测。","minutes",
+        options("免测时长","通过测验后，在这段时间内再次点击同一学习图标可直接打开应用。每个应用单独计时。","minutes",
              new String[]{"5 分钟","15 分钟","30 分钟","60 分钟"},
              new int[]{5,15,30,60},Store.minutes(this));
     }

@@ -139,10 +139,11 @@ final class Ui {
                 case "apps":
                     for(int i=3;i<=13;i+=10) for(int j=3;j<=13;j+=10)
                         cv.drawRoundRect(i,j,i+7,j+7,2,2,ink); break;
-                case "shield":
-                    Path p = new Path(); p.moveTo(12,2); p.lineTo(20.5f,5.5f);
-                    p.cubicTo(21,14,19,18.5f,12,22);p.cubicTo(5,18.5f,3,14,3.5f,5.5f);
-                    p.close(); cv.drawPath(p,ink); lines(cv,8,11.6f,11,14.5f,16,9);break;
+                case "more":
+                    ink.setStyle(Paint.Style.FILL);
+                    for(int x=5;x<=19;x+=7) cv.drawCircle(x,12,1.8f,ink);break;
+                case "home":
+                    lines(cv,2,11,12,3,22,11);lines(cv,5,9,5,21,10,21,10,15,14,15,14,21,19,21,19,9);break;
                 case "book":
                     lines(cv,12,6,7,4,2,4,2,18,7,18,12,20,17,18,22,18,22,4,17,4,12,6,12,20);break;
                 case "cards":

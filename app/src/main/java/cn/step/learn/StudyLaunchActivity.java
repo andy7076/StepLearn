@@ -1,6 +1,7 @@
 package cn.step.learn;
 
 import android.app.Activity;
+import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Build;
@@ -8,7 +9,7 @@ import android.os.Bundle;
 import android.os.SystemClock;
 import android.widget.Toast;
 
-/** A pinned entry follows the current guard selection even if the launcher caches its icon. */
+/** Opens a selected application only through an explicit StepLearn entry. */
 public final class StudyLaunchActivity extends Activity {
     private GateView lesson;
     private String target;
@@ -27,22 +28,7 @@ public final class StudyLaunchActivity extends Activity {
             unavailable();
             return;
         }
-        if (!Store.enabled(this) || !Store.targets(this).contains(target)) {
-            openTarget(false);
-            return;
-        }
-        if (!Store.allowed(this,target)) {
-            unavailable();
-            return;
-        }
-        long now=SystemClock.elapsedRealtime();
-        if (Store.expiry(this,target,now)>now) {
-            openTarget(false);
-            return;
-        }
-        if (Build.VERSION.SDK_INT >= 30) getWindow().setDecorFitsSystemWindows(false);
-        lesson = new GateView(this,target,()->openTarget(true),this::finish);
-        setContentView(lesson);
+        proceed(false);
     }
 
     private void unavailable() {
@@ -50,32 +36,38 @@ public final class StudyLaunchActivity extends Activity {
         finish();
     }
 
-    private void openTarget(boolean passed) {
-        if (isFinishing()) return;
+    // Only onCreate and the lesson's successful Open button invoke this method.
+    // Cancellation, Back and leaving the activity never open an application.
+    private void proceed(boolean passed) {
+        if (isFinishing() || isDestroyed()) return;
         boolean selected = Store.targets(this).contains(target);
-        boolean guarded = selected && Store.enabled(this);
-        // Direct mode is only for an existing shortcut we actually published.
-        // Do not turn this exported Activity into an arbitrary package launcher.
-        long now=SystemClock.elapsedRealtime();
-        if ((!guarded && !StudyShortcut.pinned(this,target))
-                || (guarded && (passed ? lesson==null : Store.expiry(this,target,now)<=now))
-                || !Store.allowed(this,target)) {
+        boolean enabled = Store.enabled(this);
+        boolean pinned = (!selected || !enabled) && StudyShortcut.pinned(this,target);
+        long now = SystemClock.elapsedRealtime();
+        boolean exempt = selected && enabled && Store.expiry(this,target,now)>now;
+        Visits.Route route = Visits.route(selected,enabled,pinned,exempt);
+        if (route == Visits.Route.REJECT || !Store.allowed(this,target)) {
             unavailable();
             return;
         }
+        // Never forward the caller's extras, flags or component to a third party.
         Intent launch = getPackageManager().getLaunchIntentForPackage(target);
-        if (launch == null) {
+        if (launch == null || launch.getComponent() == null
+                || !target.equals(launch.getComponent().getPackageName())) {
             unavailable();
+            return;
+        }
+        if (route == Visits.Route.STUDY && !passed) {
+            if (Build.VERSION.SDK_INT >= 30) getWindow().setDecorFitsSystemWindows(false);
+            lesson = new GateView(this,target,()->proceed(true),this::finish);
+            setContentView(lesson);
             return;
         }
         try {
             startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION));
-            if (guarded) {
-                if (passed) Store.rememberPass(this,target,now);
-                Visits.current.handoff(target,now);
-            }
+            if (passed && route == Visits.Route.STUDY) Store.rememberPass(this,target,now);
             finish();
-        } catch (android.content.ActivityNotFoundException | SecurityException error) {
+        } catch (ActivityNotFoundException | SecurityException error) {
             unavailable();
         }
     }

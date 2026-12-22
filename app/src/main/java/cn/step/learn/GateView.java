@@ -1,8 +1,6 @@
 package cn.step.learn;
 
 import android.content.*;
-import android.graphics.Canvas;
-import android.graphics.Paint;
 import android.os.Build;
 import android.text.SpannableString;
 import android.text.Spanned;
@@ -15,7 +13,7 @@ import java.util.*;
 import static cn.step.learn.Ui.*;
 import static cn.step.learn.Round.Phase.*;
 
-/** Identical lesson for manual practice and the user-activated accessibility overlay. */
+/** Shared learning and quiz screen for practice, review and desktop shortcuts. */
 final class GateView extends FrameLayout {
     private final Ui u;
     private final String pkg, label;
@@ -23,14 +21,10 @@ final class GateView extends FrameLayout {
     private final boolean review;
     private final Round round;
     private final LessonAudio audio;
-    private final LessonFocus focus;
     private TextView audioStatus;
-    private TextView exitStatus;
     private Runnable unregisterBack;
-    private Runnable visible;
     private boolean closed;
     private int version;
-    private Paint barPaint;
 
     GateView(Context c, String pkg, Runnable onPass, Runnable onQuit) {
         this(c,pkg,onPass,onQuit,false);
@@ -40,8 +34,6 @@ final class GateView extends FrameLayout {
         u = new Ui(c);
         this.pkg = pkg;
         audio = new LessonAudio(c,this::showAudioStatus);
-        focus = pkg == null ? null : new LessonFocus(c,audio::stop);
-        if (focus != null) focus.start();
         this.label = pkg == null ? (review ? "错题复习" : "自由练习") : Store.label(c,pkg);
         this.onPass = onPass;
         this.onQuit = onQuit;
@@ -56,17 +48,6 @@ final class GateView extends FrameLayout {
         }
         render();
     }
-    void drawBehindBars() {
-        barPaint = new Paint();
-        barPaint.setColor(GateBackdrop.BAR);
-        setWillNotDraw(false);
-    }
-    @Override protected void onDraw(Canvas canvas) {
-        super.onDraw(canvas);
-        if (barPaint == null) return;
-        canvas.drawRect(0,0,getWidth(),getPaddingTop(),barPaint);
-        canvas.drawRect(0,getHeight()-getPaddingBottom(),getWidth(),getHeight(),barPaint);
-    }
     @Override protected void onAttachedToWindow() {
         super.onAttachedToWindow();
         hideStatusBar(this);
@@ -75,7 +56,7 @@ final class GateView extends FrameLayout {
             if (dispatcher != null) {
                 android.window.OnBackInvokedCallback back = this::exit;
                 dispatcher.registerOnBackInvokedCallback(
-                        android.window.OnBackInvokedDispatcher.PRIORITY_OVERLAY, back);
+                        android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, back);
                 unregisterBack = () -> dispatcher.unregisterOnBackInvokedCallback(back);
             }
         }
@@ -96,30 +77,7 @@ final class GateView extends FrameLayout {
         }
     }
 
-    void exitFailed() {
-        if (!closed && exitStatus != null) exitStatus.setVisibility(VISIBLE);
-    }
-
-    void whenVisible(Runnable callback) {
-        visible = callback;
-        post(this::confirmVisible);
-    }
-
-    @Override public void onWindowFocusChanged(boolean focused) {
-        super.onWindowFocusChanged(focused);
-        if (focused && visible != null) post(this::confirmVisible);
-    }
-
-    private void confirmVisible() {
-        if (visible==null || closed || !isShown() || !hasWindowFocus()
-                || getWindowVisibility()!=VISIBLE || getWidth()==0 || getHeight()==0) return;
-        Runnable callback = visible;
-        visible = null;
-        callback.run();
-    }
-
     @Override protected void onDetachedFromWindow() {
-        if (focus != null) focus.close();
         audio.stop();
         if (unregisterBack != null) {
             unregisterBack.run();
@@ -136,13 +94,9 @@ final class GateView extends FrameLayout {
         return super.dispatchKeyEvent(event);
     }
 
-    void dispose() { dispose(false); }
-
-    void dispose(boolean leavingApp) {
+    void dispose() {
         closed = true;
-        visible = null;
         audio.close();
-        if (focus != null) focus.close(leavingApp);
     }
 
     void exit() { if (!closed) onQuit.run(); }
@@ -177,13 +131,9 @@ final class GateView extends FrameLayout {
         u.flex(header,u.single(u.text(pkg==null ? label : (round.phase()==COMPLETE ? label : "打开 "+label+" 前"),16,INK,true)));
         u.gap(header,8);
         if (round.phase()!=COMPLETE) {
-            TextView close = u.fit(header,u.pad(u.center(u.text(pkg==null?"退出练习":getContext() instanceof StudyLaunchActivity?"取消打开":"返回桌面",14,MUTED,true)),13,11));
+            TextView close = u.fit(header,u.pad(u.center(u.text(pkg==null?"退出练习":"取消打开",14,MUTED,true)),13,11));
             close.setMinHeight(u.d(48));
             u.tap(close,WHITE,24,this::exit);
-        }
-        if (pkg != null && !(getContext() instanceof StudyLaunchActivity)) {
-            exitStatus = u.add(page,u.center(u.text("未能切到桌面，请使用系统主页键或上滑回桌面。",14,RED,false)),0);
-            exitStatus.setVisibility(GONE);
         }
         LinearLayout body = u.scroll(page);
         LinearLayout footer = u.footer(page);
@@ -359,7 +309,7 @@ final class GateView extends FrameLayout {
             int min=Store.minutes(getContext());
             u.add(footer,u.center(u.text(min+" 分钟内重新打开该应用免测",14,MUTED,false)),0);
         }
-        TextView forward = u.add(footer,u.button(pkg==null ? (review?"返回错题本":"完成练习") : (getContext() instanceof StudyLaunchActivity ? "打开 " : "继续使用 ")+label,action(onPass)),12);
+        TextView forward = u.add(footer,u.button(pkg==null ? (review?"返回错题本":"完成练习") : "打开 "+label,action(onPass)),12);
         u.single(forward);
     }
 }

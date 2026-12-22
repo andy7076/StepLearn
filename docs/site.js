@@ -135,7 +135,7 @@ function grade(correct) {
   stage.textContent = passed ? '测验通过' : '再看一遍';
   response.classList.toggle('failed', !passed);
   const hint = lessons[current].cue ? '再读一遍完整对话，然后重试。' : '记住这个释义，再试一次。';
-  response.textContent = passed ? '答对了！在手机上，现在就能继续使用原应用。' : '答错了。' + hint;
+  response.textContent = passed ? '答对了！在手机上通过测验后，点「打开」就能启动应用。' : '答错了。' + hint;
   next.textContent = passed ? '换个主题' : '重新答题';
   term.focus({preventScroll:true});
 }

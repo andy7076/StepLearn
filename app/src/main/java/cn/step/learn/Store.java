@@ -42,46 +42,15 @@ final class Store {
     static int count(Context c) { return prefs(c).getInt("count", 3); }
     static int topic(Context c) { return prefs(c).getInt("topic", 0); }
     static boolean enabled(Context c) { return prefs(c).getBoolean("enabled", true); }
-    static boolean showStatus(Context c) { return prefs(c).getBoolean("showStatus",true); }
-    static boolean closeOnLeave(Context c) {
-        String brand = android.os.Build.BRAND;
-        boolean colorOS = "OnePlus".equalsIgnoreCase(brand) || "OPPO".equalsIgnoreCase(brand)
-                || "realme".equalsIgnoreCase(brand);
-        return prefs(c).getBoolean("closeOnLeave",colorOS);
-    }
-    static void closeOnLeave(Context c,boolean value) {
-        prefs(c).edit().putBoolean("closeOnLeave",value).apply();
-    }
-    static void showStatus(Context c,boolean show) {
-        prefs(c).edit().putBoolean("showStatus",show).apply();
-        GuardStatusService.sync(c);
-    }
-    static boolean backup(Context c) { return prefs(c).getBoolean("backup",false); }
-    // Existing users only consented to fallback while accessibility was authorized.
-    static boolean independent(Context c) { return prefs(c).getBoolean("independentBackup",false); }
-    static void backup(Context c, boolean enabled, boolean independent) {
-        SharedPreferences.Editor update=prefs(c).edit().putBoolean("backup",enabled)
-                .putBoolean("independentBackup",enabled && independent);
-        if (enabled) update.putBoolean("showStatus",true);
-        update.apply();
-        GuardStatusService.sync(c);
-    }
-    static void updateGuard(Context c) {
-        if (GateService.connected()) GateService.refresh();
-        else { GuardStatusService.sync(c); GateService.changed(); }
-    }
-    static boolean everConnected(Context c) { return prefs(c).getBoolean("connectedBefore", false); }
-    static void noteConnection(Context c) {
-        if (!everConnected(c)) prefs(c).edit().putBoolean("connectedBefore", true).apply();
-    }
+
+    // Preserve the per-app deadlines recorded by previous versions on this boot.
     private static final String PASS = "pass.";
     private static int boot(Context c) {
         try { return Settings.Global.getInt(c.getContentResolver(), Settings.Global.BOOT_COUNT, -1); }
         catch (SecurityException e) { return -1; }
     }
     static void rememberPass(Context c, String pkg, long now) {
-        Visits.current.pass(pkg);
-        long expiry = now + minutes(c)*60_000L;
+        long expiry = Visits.deadline(now, minutes(c));
         int nowBoot = boot(c);
         if (nowBoot < 0) return;
         SharedPreferences p = prefs(c);
@@ -93,48 +62,34 @@ final class Store {
         SharedPreferences p = prefs(c);
         long deadline = p.getLong(PASS+pkg,0);
         if (deadline<=now) return 0;
-        return GuardState.validPass(p.getInt("boot",-1),boot(c),minutes(c),now,deadline) ? deadline : 0;
+        return Visits.validPass(p.getInt("boot",-1),boot(c),minutes(c),now,deadline) ? deadline : 0;
     }
     private static void clearPasses(SharedPreferences p, SharedPreferences.Editor e, Set<String> keep) {
         for (String key : p.getAll().keySet())
             if (key.startsWith(PASS) && !keep.contains(key.substring(PASS.length()))) e.remove(key);
     }
-    static void resetPasses(Context c) {
-        Visits.current.clear();
-        SharedPreferences p = prefs(c);
-        SharedPreferences.Editor edit = p.edit();
-        clearPasses(p,edit,Collections.emptySet());
-        edit.apply();
-    }
     static void enable(Context c, boolean on) {
         SharedPreferences p = prefs(c);
         SharedPreferences.Editor e = p.edit().putBoolean("enabled", on);
-        if (!on) {
-            Visits.current.clear();
-            clearPasses(p,e,Collections.emptySet());
-        }
+        if (!on) clearPasses(p,e,Collections.emptySet());
         e.apply();
         StudyShortcut.sync(c);
-        updateGuard(c);
     }
     static void select(Context c, Set<String> packages) {
         SharedPreferences p = prefs(c);
         SharedPreferences.Editor e = p.edit().putStringSet("targets", new HashSet<>(packages));
-        Visits.current.keep(packages);
         clearPasses(p,e,packages);
         e.apply();
         StudyShortcut.sync(c);
-        updateGuard(c);
     }
     static void set(Context c, String name, int value) {
         SharedPreferences p = prefs(c);
         SharedPreferences.Editor e = p.edit().putInt(name, value);
         if ("minutes".equals(name) && value != minutes(c)) {
-            // The new duration applies from the next quiz. Keep existing visits.
+            // The new duration applies from the next quiz.
             clearPasses(p,e,Collections.emptySet());
         }
         e.apply();
-        updateGuard(c);
     }
     static String label(Context c, String pkg) {
         PackageManager pm = c.getPackageManager();
@@ -227,7 +182,7 @@ final class Store {
         int streak = day == p.getLong("day", -1) ? streak(c) : streak(c) + 1;
         if (!review) {
             String key = "at_" + round.cards.get(0).topic;
-            // A gate can finish while an older manual practice is still open.
+            // A shortcut lesson can finish while an older practice is still open.
             edit.putInt(key, Math.max(p.getInt(key,0), round.startPosition + round.cards.size()));
         } else {
             Set<String> errors = errors(c);
