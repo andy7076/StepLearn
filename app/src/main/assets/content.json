@@ -1,0 +1,1052 @@
+[
+  {
+    "topic": "daily",
+    "term": "receipt",
+    "meaning": "购物小票",
+    "example": "Can I have a receipt, please?",
+    "translation": "请给我一张购物小票好吗？"
+  },
+  {
+    "topic": "daily",
+    "term": "laundry",
+    "meaning": "待洗的衣物",
+    "example": "Put your laundry in the basket.",
+    "translation": "把要洗的衣服放进篮子里。"
+  },
+  {
+    "topic": "daily",
+    "term": "parcel",
+    "meaning": "包裹",
+    "example": "A parcel arrived for you this morning.",
+    "translation": "今天早上有个包裹寄给你。"
+  },
+  {
+    "topic": "daily",
+    "term": "charger",
+    "meaning": "充电器",
+    "example": "I left my charger at home.",
+    "translation": "我把充电器落在家里了。"
+  },
+  {
+    "topic": "daily",
+    "term": "leftovers",
+    "meaning": "剩饭剩菜",
+    "example": "We had leftovers for lunch.",
+    "translation": "我们午饭吃的是剩饭剩菜。"
+  },
+  {
+    "topic": "daily",
+    "term": "balcony",
+    "meaning": "阳台",
+    "example": "We grow herbs on the balcony.",
+    "translation": "我们在阳台上种香草。"
+  },
+  {
+    "topic": "daily",
+    "term": "shelf",
+    "meaning": "搁板",
+    "example": "The cups are on the top shelf.",
+    "translation": "杯子在最上层的搁板上。"
+  },
+  {
+    "topic": "daily",
+    "term": "pillow",
+    "meaning": "枕头",
+    "example": "This pillow is too soft for me.",
+    "translation": "这个枕头对我来说太软了。"
+  },
+  {
+    "topic": "daily",
+    "term": "kettle",
+    "meaning": "烧水壶",
+    "example": "I'll fill the kettle with water.",
+    "translation": "我去给烧水壶装满水。"
+  },
+  {
+    "topic": "daily",
+    "term": "drawer",
+    "meaning": "抽屉",
+    "example": "I keep my keys in this drawer.",
+    "translation": "我把钥匙放在这个抽屉里。"
+  },
+  {
+    "topic": "daily",
+    "term": "borrow",
+    "meaning": "借入",
+    "example": "Could I borrow your bike today?",
+    "translation": "今天我能借用你的自行车吗？"
+  },
+  {
+    "topic": "daily",
+    "term": "refill",
+    "meaning": "重新装满",
+    "example": "Can you refill my water bottle?",
+    "translation": "能帮我把水瓶再装满吗？"
+  },
+  {
+    "topic": "daily",
+    "term": "rinse",
+    "meaning": "冲洗",
+    "example": "Rinse the rice before you cook it.",
+    "translation": "煮饭前先把米淘一淘。"
+  },
+  {
+    "topic": "daily",
+    "term": "fold",
+    "meaning": "折叠",
+    "example": "Please fold the towels in half.",
+    "translation": "请把毛巾对折。"
+  },
+  {
+    "topic": "daily",
+    "term": "replace",
+    "meaning": "更换",
+    "example": "We need to replace the battery.",
+    "translation": "我们得换一下电池。"
+  },
+  {
+    "topic": "daily",
+    "term": "slice",
+    "meaning": "切成薄片",
+    "example": "Slice the tomatoes for the salad.",
+    "translation": "把西红柿切成薄片做沙拉。"
+  },
+  {
+    "topic": "daily",
+    "term": "soak",
+    "meaning": "浸泡",
+    "example": "Soak the beans overnight.",
+    "translation": "把豆子泡一夜。"
+  },
+  {
+    "topic": "daily",
+    "term": "spill",
+    "meaning": "洒出",
+    "example": "Be careful not to spill the soup.",
+    "translation": "小心别把汤洒了。"
+  },
+  {
+    "topic": "daily",
+    "term": "sweep",
+    "meaning": "打扫地面",
+    "example": "I'll sweep the kitchen after dinner.",
+    "translation": "晚饭后我来扫厨房的地。"
+  },
+  {
+    "topic": "daily",
+    "term": "reheat",
+    "meaning": "重新加热",
+    "example": "Let's reheat the soup for dinner.",
+    "translation": "咱们把汤热一热，晚饭喝。"
+  },
+  {
+    "topic": "daily",
+    "term": "spare",
+    "meaning": "备用的",
+    "example": "Do you have a spare key?",
+    "translation": "你有备用钥匙吗？"
+  },
+  {
+    "topic": "daily",
+    "term": "ripe",
+    "meaning": "成熟的",
+    "example": "These peaches are ripe now.",
+    "translation": "这些桃子现在熟了。"
+  },
+  {
+    "topic": "daily",
+    "term": "damp",
+    "meaning": "微湿的",
+    "example": "My socks are still damp.",
+    "translation": "我的袜子还有点潮。"
+  },
+  {
+    "topic": "daily",
+    "term": "cozy",
+    "meaning": "温馨舒适的",
+    "example": "Your living room feels cozy.",
+    "translation": "你家的客厅让人觉得很温馨。"
+  },
+  {
+    "topic": "daily",
+    "term": "stale",
+    "meaning": "不新鲜的",
+    "example": "The bread has gone stale.",
+    "translation": "面包放久了，已经不新鲜了。"
+  },
+  {
+    "topic": "daily",
+    "term": "loose",
+    "meaning": "松动的",
+    "example": "The handle on this door is loose.",
+    "translation": "这扇门的把手松了。"
+  },
+  {
+    "topic": "daily",
+    "term": "bitter",
+    "meaning": "味苦的",
+    "example": "This coffee tastes bitter.",
+    "translation": "这杯咖啡喝起来很苦。"
+  },
+  {
+    "topic": "daily",
+    "term": "fragile",
+    "meaning": "易碎的",
+    "example": "Be gentle with that fragile vase.",
+    "translation": "那个花瓶易碎，要轻拿轻放。"
+  },
+  {
+    "topic": "daily",
+    "term": "itchy",
+    "meaning": "发痒的",
+    "example": "My eyes get itchy in spring.",
+    "translation": "到了春天，我的眼睛就会发痒。"
+  },
+  {
+    "topic": "daily",
+    "term": "affordable",
+    "meaning": "买得起的",
+    "example": "We found an affordable apartment.",
+    "translation": "我们找到了一套负担得起的公寓。"
+  },
+  {
+    "topic": "daily",
+    "term": "refund",
+    "meaning": "退款",
+    "example": "I'd like a refund for this jacket.",
+    "translation": "我想退掉这件夹克，申请退款。"
+  },
+  {
+    "topic": "daily",
+    "term": "aisle",
+    "meaning": "货架间的过道",
+    "example": "The tea is in aisle six.",
+    "translation": "茶叶在第六排货架那边。"
+  },
+  {
+    "topic": "daily",
+    "term": "coupon",
+    "meaning": "优惠券",
+    "example": "This coupon saves you five dollars.",
+    "translation": "这张优惠券能帮你省五美元。"
+  },
+  {
+    "topic": "daily",
+    "term": "change",
+    "meaning": "找回的零钱",
+    "example": "You forgot your change.",
+    "translation": "你忘拿找你的零钱了。"
+  },
+  {
+    "topic": "daily",
+    "term": "appointment",
+    "meaning": "预约",
+    "example": "I have a dentist appointment at two.",
+    "translation": "我约了两点去看牙医。"
+  },
+  {
+    "topic": "daily",
+    "term": "errand",
+    "meaning": "跑腿办的小事",
+    "example": "I have an errand to run before lunch.",
+    "translation": "午饭前我得出去办件小事。"
+  },
+  {
+    "topic": "daily",
+    "term": "neighbor",
+    "meaning": "邻居",
+    "example": "Our neighbor has a new puppy.",
+    "translation": "我们邻居新养了一只小狗。"
+  },
+  {
+    "topic": "daily",
+    "term": "habit",
+    "meaning": "习惯",
+    "example": "Reading before bed is a habit of mine.",
+    "translation": "睡前阅读是我的习惯。"
+  },
+  {
+    "topic": "daily",
+    "term": "rent",
+    "meaning": "租金",
+    "example": "The rent is due on Friday.",
+    "translation": "周五该交租金了。"
+  },
+  {
+    "topic": "daily",
+    "term": "pharmacy",
+    "meaning": "药店",
+    "example": "There's a pharmacy across the street.",
+    "translation": "街对面有家药店。"
+  },
+  {
+    "topic": "travel",
+    "term": "departure",
+    "meaning": "出发",
+    "example": "What time is our departure?",
+    "translation": "我们几点出发？"
+  },
+  {
+    "topic": "travel",
+    "term": "luggage",
+    "meaning": "行李",
+    "example": "Where can I leave my luggage?",
+    "translation": "我可以把行李寄存在哪里？"
+  },
+  {
+    "topic": "travel",
+    "term": "terminal",
+    "meaning": "航站楼",
+    "example": "Our flight leaves from Terminal 2.",
+    "translation": "我们的航班从二号航站楼出发。"
+  },
+  {
+    "topic": "travel",
+    "term": "customs",
+    "meaning": "海关",
+    "example": "We went through customs in ten minutes.",
+    "translation": "我们十分钟就过了海关。"
+  },
+  {
+    "topic": "travel",
+    "term": "passport",
+    "meaning": "护照",
+    "example": "Keep your passport in a safe place.",
+    "translation": "请妥善保管护照。"
+  },
+  {
+    "topic": "travel",
+    "term": "boarding",
+    "meaning": "登机",
+    "example": "Boarding starts in twenty minutes.",
+    "translation": "二十分钟后开始登机。"
+  },
+  {
+    "topic": "travel",
+    "term": "layover",
+    "meaning": "中途转机停留",
+    "example": "We have a long layover in Seoul.",
+    "translation": "我们要在首尔转机，等很长时间。"
+  },
+  {
+    "topic": "travel",
+    "term": "turbulence",
+    "meaning": "飞行中的气流颠簸",
+    "example": "We hit some turbulence over the sea.",
+    "translation": "飞越海面时，飞机遇到气流，颠簸了一阵。"
+  },
+  {
+    "topic": "travel",
+    "term": "delay",
+    "meaning": "延误",
+    "example": "Snow caused a two-hour delay.",
+    "translation": "大雪导致了两小时的延误。"
+  },
+  {
+    "topic": "travel",
+    "term": "destination",
+    "meaning": "目的地",
+    "example": "What's your final destination?",
+    "translation": "你的最终目的地是哪里？"
+  },
+  {
+    "topic": "travel",
+    "term": "reservation",
+    "meaning": "预订",
+    "example": "I have a reservation under Li.",
+    "translation": "我用李这个姓订了房间。"
+  },
+  {
+    "topic": "travel",
+    "term": "vacancy",
+    "meaning": "空房",
+    "example": "Do you have a vacancy for tonight?",
+    "translation": "你们今晚有空房吗？"
+  },
+  {
+    "topic": "travel",
+    "term": "deposit",
+    "meaning": "押金",
+    "example": "The hotel requires a small deposit.",
+    "translation": "酒店要求交一小笔押金。"
+  },
+  {
+    "topic": "travel",
+    "term": "lobby",
+    "meaning": "大堂",
+    "example": "Meet me in the lobby at nine.",
+    "translation": "九点在大堂跟我碰面吧。"
+  },
+  {
+    "topic": "travel",
+    "term": "suite",
+    "meaning": "套房",
+    "example": "We booked a suite with a sea view.",
+    "translation": "我们订了一间海景套房。"
+  },
+  {
+    "topic": "travel",
+    "term": "housekeeping",
+    "meaning": "客房清洁服务",
+    "example": "Call housekeeping for clean towels.",
+    "translation": "打电话让客房服务员送些干净毛巾来。"
+  },
+  {
+    "topic": "travel",
+    "term": "checkout",
+    "meaning": "退房",
+    "example": "Is late checkout available?",
+    "translation": "可以延迟退房吗？"
+  },
+  {
+    "topic": "travel",
+    "term": "buffet",
+    "meaning": "自助餐",
+    "example": "The breakfast buffet ends at ten.",
+    "translation": "自助早餐十点结束。"
+  },
+  {
+    "topic": "travel",
+    "term": "amenities",
+    "meaning": "配套设施",
+    "example": "Hotel amenities include a gym.",
+    "translation": "酒店的配套设施包括健身房。"
+  },
+  {
+    "topic": "travel",
+    "term": "complimentary",
+    "meaning": "免费赠送的",
+    "example": "The hotel offers complimentary tea.",
+    "translation": "酒店提供免费的茶水。"
+  },
+  {
+    "topic": "travel",
+    "term": "platform",
+    "meaning": "站台",
+    "example": "Our train leaves from platform four.",
+    "translation": "我们的火车从四号站台出发。"
+  },
+  {
+    "topic": "travel",
+    "term": "fare",
+    "meaning": "车费",
+    "example": "How much is the bus fare?",
+    "translation": "公交车费是多少？"
+  },
+  {
+    "topic": "travel",
+    "term": "shuttle",
+    "meaning": "往返接驳车",
+    "example": "The airport shuttle runs every hour.",
+    "translation": "机场接驳车每小时一班。"
+  },
+  {
+    "topic": "travel",
+    "term": "transfer",
+    "meaning": "换乘",
+    "example": "Where do I transfer to the blue line?",
+    "translation": "我在哪里换乘蓝线？"
+  },
+  {
+    "topic": "travel",
+    "term": "ferry",
+    "meaning": "渡轮",
+    "example": "We took a ferry to the island.",
+    "translation": "我们坐渡轮去了岛上。"
+  },
+  {
+    "topic": "travel",
+    "term": "detour",
+    "meaning": "绕行路线",
+    "example": "We took a detour around the roadworks.",
+    "translation": "我们绕开了道路施工路段。"
+  },
+  {
+    "topic": "travel",
+    "term": "intersection",
+    "meaning": "十字路口",
+    "example": "Turn left at the next intersection.",
+    "translation": "在下一个十字路口左转。"
+  },
+  {
+    "topic": "travel",
+    "term": "pedestrian",
+    "meaning": "行人",
+    "example": "A pedestrian waved at the driver.",
+    "translation": "一名行人向司机挥了挥手。"
+  },
+  {
+    "topic": "travel",
+    "term": "timetable",
+    "meaning": "时刻表",
+    "example": "Let's check the train timetable.",
+    "translation": "我们查一下火车时刻表吧。"
+  },
+  {
+    "topic": "travel",
+    "term": "toll",
+    "meaning": "道路通行费",
+    "example": "Is there a toll on this bridge?",
+    "translation": "过这座桥要收通行费吗？"
+  },
+  {
+    "topic": "travel",
+    "term": "itinerary",
+    "meaning": "行程安排",
+    "example": "The museum is on our itinerary.",
+    "translation": "我们的行程里有参观博物馆这一项。"
+  },
+  {
+    "topic": "travel",
+    "term": "landmark",
+    "meaning": "地标",
+    "example": "The clock tower is a local landmark.",
+    "translation": "这座钟楼是当地的地标。"
+  },
+  {
+    "topic": "travel",
+    "term": "souvenir",
+    "meaning": "纪念品",
+    "example": "I bought a magnet as a souvenir.",
+    "translation": "我买了块冰箱贴作纪念。"
+  },
+  {
+    "topic": "travel",
+    "term": "admission",
+    "meaning": "入场费",
+    "example": "How much is admission to the castle?",
+    "translation": "进城堡要多少门票钱？"
+  },
+  {
+    "topic": "travel",
+    "term": "trail",
+    "meaning": "徒步小径",
+    "example": "This trail leads to a waterfall.",
+    "translation": "这条徒步小径通往一处瀑布。"
+  },
+  {
+    "topic": "travel",
+    "term": "guidebook",
+    "meaning": "旅行指南",
+    "example": "I found this café in a guidebook.",
+    "translation": "我在一本旅行指南里找到了这家咖啡馆。"
+  },
+  {
+    "topic": "travel",
+    "term": "currency",
+    "meaning": "货币",
+    "example": "Can I pay in local currency?",
+    "translation": "我可以用当地货币付款吗？"
+  },
+  {
+    "topic": "travel",
+    "term": "scenic",
+    "meaning": "风景优美的",
+    "example": "We took the scenic route home.",
+    "translation": "我们选了一条风景优美的路回家。"
+  },
+  {
+    "topic": "travel",
+    "term": "crowded",
+    "meaning": "拥挤的",
+    "example": "The beach gets crowded at noon.",
+    "translation": "海滩一到中午就挤满了人。"
+  },
+  {
+    "topic": "travel",
+    "term": "abroad",
+    "meaning": "在国外",
+    "example": "Have you ever lived abroad?",
+    "translation": "你在国外生活过吗？"
+  },
+  {
+    "topic": "work",
+    "term": "deadline",
+    "meaning": "截止时间",
+    "example": "The deadline is next Friday.",
+    "translation": "截止时间是下周五。"
+  },
+  {
+    "topic": "work",
+    "term": "agenda",
+    "meaning": "会议议程",
+    "example": "What's first on the agenda?",
+    "translation": "会议议程的第一项是什么？"
+  },
+  {
+    "topic": "work",
+    "term": "budget",
+    "meaning": "预算",
+    "example": "The project stayed within budget.",
+    "translation": "这个项目的开支没有超出预算。"
+  },
+  {
+    "topic": "work",
+    "term": "proposal",
+    "meaning": "提案",
+    "example": "The client liked our proposal.",
+    "translation": "客户很喜欢我们的提案。"
+  },
+  {
+    "topic": "work",
+    "term": "feedback",
+    "meaning": "反馈意见",
+    "example": "Thanks for your feedback on the draft.",
+    "translation": "谢谢你对初稿提出的反馈意见。"
+  },
+  {
+    "topic": "work",
+    "term": "priority",
+    "meaning": "优先事项",
+    "example": "Customer support is our top priority.",
+    "translation": "客户支持是我们的首要任务。"
+  },
+  {
+    "topic": "work",
+    "term": "milestone",
+    "meaning": "里程碑",
+    "example": "We reached our first milestone today.",
+    "translation": "今天我们达成了第一个阶段性目标。"
+  },
+  {
+    "topic": "work",
+    "term": "invoice",
+    "meaning": "发票",
+    "example": "Please send me the invoice by email.",
+    "translation": "请把发票通过邮件发给我。"
+  },
+  {
+    "topic": "work",
+    "term": "attachment",
+    "meaning": "邮件附件",
+    "example": "I can't open the attachment.",
+    "translation": "我打不开邮件附件。"
+  },
+  {
+    "topic": "work",
+    "term": "spreadsheet",
+    "meaning": "电子表格",
+    "example": "Enter the totals in the spreadsheet.",
+    "translation": "把合计金额填进电子表格里。"
+  },
+  {
+    "topic": "work",
+    "term": "approve",
+    "meaning": "批准",
+    "example": "Can you approve my leave request?",
+    "translation": "你能批准我的请假申请吗？"
+  },
+  {
+    "topic": "work",
+    "term": "postpone",
+    "meaning": "推迟",
+    "example": "Let's postpone the meeting until Monday.",
+    "translation": "我们把会议推迟到周一吧。"
+  },
+  {
+    "topic": "work",
+    "term": "delegate",
+    "meaning": "委派",
+    "example": "I need to delegate some tasks.",
+    "translation": "我需要把一些任务分派出去。"
+  },
+  {
+    "topic": "work",
+    "term": "clarify",
+    "meaning": "澄清",
+    "example": "Could you clarify the last point?",
+    "translation": "你能把最后一点解释清楚吗？"
+  },
+  {
+    "topic": "work",
+    "term": "revise",
+    "meaning": "修改",
+    "example": "Please revise the second paragraph.",
+    "translation": "请修改第二段。"
+  },
+  {
+    "topic": "work",
+    "term": "negotiate",
+    "meaning": "协商",
+    "example": "We can negotiate the price.",
+    "translation": "价格可以商量。"
+  },
+  {
+    "topic": "work",
+    "term": "summarize",
+    "meaning": "概括",
+    "example": "Can you summarize the main findings?",
+    "translation": "你能概括一下主要发现吗？"
+  },
+  {
+    "topic": "work",
+    "term": "estimate",
+    "meaning": "估算",
+    "example": "Can you estimate the total cost?",
+    "translation": "你能估算一下总成本吗？"
+  },
+  {
+    "topic": "work",
+    "term": "streamline",
+    "meaning": "简化流程",
+    "example": "We want to streamline the hiring process.",
+    "translation": "我们想简化招聘流程。"
+  },
+  {
+    "topic": "work",
+    "term": "reimburse",
+    "meaning": "报销",
+    "example": "We'll reimburse you for travel expenses.",
+    "translation": "我们会给你报销差旅费。"
+  },
+  {
+    "topic": "work",
+    "term": "urgent",
+    "meaning": "紧急的",
+    "example": "I have an urgent request.",
+    "translation": "我有个紧急请求。"
+  },
+  {
+    "topic": "work",
+    "term": "reliable",
+    "meaning": "可靠的",
+    "example": "We need a reliable supplier.",
+    "translation": "我们需要一家可靠的供应商。"
+  },
+  {
+    "topic": "work",
+    "term": "confidential",
+    "meaning": "保密的",
+    "example": "Please keep this document confidential.",
+    "translation": "请对这份文件保密。"
+  },
+  {
+    "topic": "work",
+    "term": "flexible",
+    "meaning": "灵活的",
+    "example": "Our working hours are flexible.",
+    "translation": "我们的工作时间很灵活。"
+  },
+  {
+    "topic": "work",
+    "term": "available",
+    "meaning": "有空的",
+    "example": "Are you available this afternoon?",
+    "translation": "你今天下午有空吗？"
+  },
+  {
+    "topic": "work",
+    "term": "efficient",
+    "meaning": "高效的",
+    "example": "We found a more efficient method.",
+    "translation": "我们找到了更高效的方法。"
+  },
+  {
+    "topic": "work",
+    "term": "accurate",
+    "meaning": "准确的",
+    "example": "Are these figures accurate?",
+    "translation": "这些数字准确吗？"
+  },
+  {
+    "topic": "work",
+    "term": "feasible",
+    "meaning": "可行的",
+    "example": "The plan looks feasible.",
+    "translation": "这个方案看起来可行。"
+  },
+  {
+    "topic": "work",
+    "term": "optional",
+    "meaning": "可选的",
+    "example": "Attendance is optional.",
+    "translation": "大家可以自行决定是否出席。"
+  },
+  {
+    "topic": "work",
+    "term": "overdue",
+    "meaning": "逾期的",
+    "example": "The payment is a week overdue.",
+    "translation": "这笔款项已逾期一周。"
+  },
+  {
+    "topic": "work",
+    "term": "colleague",
+    "meaning": "同事",
+    "example": "A colleague helped me fix the printer.",
+    "translation": "一位同事帮我修好了打印机。"
+  },
+  {
+    "topic": "work",
+    "term": "candidate",
+    "meaning": "候选人",
+    "example": "We interviewed one candidate today.",
+    "translation": "今天我们面试了一位候选人。"
+  },
+  {
+    "topic": "work",
+    "term": "supervisor",
+    "meaning": "主管",
+    "example": "Ask your supervisor for the form.",
+    "translation": "找你的主管拿表格。"
+  },
+  {
+    "topic": "work",
+    "term": "vendor",
+    "meaning": "供应商",
+    "example": "We chose a local vendor.",
+    "translation": "我们选了一家本地供应商。"
+  },
+  {
+    "topic": "work",
+    "term": "intern",
+    "meaning": "实习生",
+    "example": "Our new intern starts tomorrow.",
+    "translation": "新来的实习生明天入职。"
+  },
+  {
+    "topic": "work",
+    "term": "workload",
+    "meaning": "工作量",
+    "example": "My workload doubled this month.",
+    "translation": "我这个月的工作量翻了一番。"
+  },
+  {
+    "topic": "work",
+    "term": "revenue",
+    "meaning": "营业收入",
+    "example": "Our revenue grew last quarter.",
+    "translation": "我们上个季度的营业收入增长了。"
+  },
+  {
+    "topic": "work",
+    "term": "strategy",
+    "meaning": "策略",
+    "example": "We need a new marketing strategy.",
+    "translation": "我们需要新的营销策略。"
+  },
+  {
+    "topic": "work",
+    "term": "inventory",
+    "meaning": "库存",
+    "example": "Let's check our inventory before ordering.",
+    "translation": "下单前先查一下库存吧。"
+  },
+  {
+    "topic": "work",
+    "term": "training",
+    "meaning": "培训",
+    "example": "The team needs more training.",
+    "translation": "团队需要更多培训。"
+  },
+  {
+    "topic": "idiom",
+    "term": "循序渐进",
+    "meaning": "按步骤逐渐深入",
+    "example": "练长跑要循序渐进，先从一公里开始。",
+    "translation": ""
+  },
+  {
+    "topic": "idiom",
+    "term": "举一反三",
+    "meaning": "从一件事类推到其他事",
+    "example": "她学会一种解法后就能举一反三，解出同类题。",
+    "translation": ""
+  },
+  {
+    "topic": "idiom",
+    "term": "半途而废",
+    "meaning": "事情没做完就放弃",
+    "example": "这本书我读了两次，都在第三章半途而废。",
+    "translation": ""
+  },
+  {
+    "topic": "idiom",
+    "term": "熟能生巧",
+    "meaning": "反复练习就能掌握窍门",
+    "example": "包饺子也讲究熟能生巧，多包几次就快了。",
+    "translation": ""
+  },
+  {
+    "topic": "idiom",
+    "term": "见微知著",
+    "meaning": "从细小迹象看出发展趋势",
+    "example": "他善于见微知著，从订单变化中看出了消费趋势。",
+    "translation": ""
+  },
+  {
+    "topic": "idiom",
+    "term": "因地制宜",
+    "meaning": "根据当地情况制定办法",
+    "example": "村里因地制宜，把山坡改成了梯田。",
+    "translation": ""
+  },
+  {
+    "topic": "idiom",
+    "term": "未雨绸缪",
+    "meaning": "事先做好准备",
+    "example": "雨季还没到，社区就未雨绸缪，疏通了排水沟。",
+    "translation": ""
+  },
+  {
+    "topic": "idiom",
+    "term": "亡羊补牢",
+    "meaning": "出了问题及时补救",
+    "example": "丢过一次文件后，他亡羊补牢，设好了自动备份。",
+    "translation": ""
+  },
+  {
+    "topic": "idiom",
+    "term": "雪中送炭",
+    "meaning": "在急需时给予帮助",
+    "example": "停电时邻居送来的手电筒，真是雪中送炭。",
+    "translation": ""
+  },
+  {
+    "topic": "idiom",
+    "term": "锦上添花",
+    "meaning": "让美好的事物更美好",
+    "example": "这段配乐为精彩的舞蹈锦上添花。",
+    "translation": ""
+  },
+  {
+    "topic": "idiom",
+    "term": "画蛇添足",
+    "meaning": "多此一举反而坏事",
+    "example": "故事到这里正好，再添一段解释就画蛇添足了。",
+    "translation": ""
+  },
+  {
+    "topic": "idiom",
+    "term": "舍本逐末",
+    "meaning": "放弃根本去追求细枝末节",
+    "example": "只顾美化封面却不核对正文，实在是舍本逐末。",
+    "translation": ""
+  },
+  {
+    "topic": "idiom",
+    "term": "顾此失彼",
+    "meaning": "顾了这头又丢了那头",
+    "example": "他同时照看三个摊位，难免顾此失彼。",
+    "translation": ""
+  },
+  {
+    "topic": "idiom",
+    "term": "事半功倍",
+    "meaning": "用较少力气取得较大成效",
+    "example": "找对练习方法，学习就能事半功倍。",
+    "translation": ""
+  },
+  {
+    "topic": "idiom",
+    "term": "得不偿失",
+    "meaning": "所得抵不过损失",
+    "example": "为了省几元车费误了火车，真是得不偿失。",
+    "translation": ""
+  },
+  {
+    "topic": "idiom",
+    "term": "一针见血",
+    "meaning": "说话直中要害",
+    "example": "她一针见血地指出了方案中最关键的漏洞。",
+    "translation": ""
+  },
+  {
+    "topic": "idiom",
+    "term": "开门见山",
+    "meaning": "说话或写作时直入正题",
+    "example": "他开门见山地说明了来意。",
+    "translation": ""
+  },
+  {
+    "topic": "idiom",
+    "term": "言简意赅",
+    "meaning": "话少而意思完整",
+    "example": "这份通知言简意赅，时间地点都交代清楚了。",
+    "translation": ""
+  },
+  {
+    "topic": "idiom",
+    "term": "各抒己见",
+    "meaning": "各自发表自己的意见",
+    "example": "会上大家各抒己见，提出了几种不同的方案。",
+    "translation": ""
+  },
+  {
+    "topic": "idiom",
+    "term": "集思广益",
+    "meaning": "汇集众人的智慧和意见",
+    "example": "我们集思广益，终于想出了省时又省钱的办法。",
+    "translation": ""
+  },
+  {
+    "topic": "idiom",
+    "term": "不约而同",
+    "meaning": "未经商量却行动一致",
+    "example": "听到熟悉的旋律，大家不约而同地哼了起来。",
+    "translation": ""
+  },
+  {
+    "topic": "idiom",
+    "term": "异曲同工",
+    "meaning": "做法不同却同样巧妙",
+    "example": "这幅画和那首诗写的都是乡愁，有异曲同工之妙。",
+    "translation": ""
+  },
+  {
+    "topic": "idiom",
+    "term": "水到渠成",
+    "meaning": "条件成熟后自然成功",
+    "example": "前期准备充分，双方签约也就水到渠成了。",
+    "translation": ""
+  },
+  {
+    "topic": "idiom",
+    "term": "持之以恒",
+    "meaning": "长久坚持下去",
+    "example": "他持之以恒地练字，几年间写满了几十本字帖。",
+    "translation": ""
+  },
+  {
+    "topic": "idiom",
+    "term": "厚积薄发",
+    "meaning": "长期积累后逐步展现成果",
+    "example": "这次获奖是她多年潜心写作、厚积薄发的结果。",
+    "translation": ""
+  },
+  {
+    "topic": "idiom",
+    "term": "豁然开朗",
+    "meaning": "一下子变得开阔明亮",
+    "example": "走出狭窄的山谷，眼前豁然开朗。",
+    "translation": ""
+  },
+  {
+    "topic": "idiom",
+    "term": "琳琅满目",
+    "meaning": "美好的东西多得看不过来",
+    "example": "集市上的手工艺品琳琅满目，让人挑花了眼。",
+    "translation": ""
+  },
+  {
+    "topic": "idiom",
+    "term": "井然有序",
+    "meaning": "整齐而有条理",
+    "example": "书架上的资料按年份排列，井然有序。",
+    "translation": ""
+  },
+  {
+    "topic": "idiom",
+    "term": "栩栩如生",
+    "meaning": "描绘得生动逼真",
+    "example": "他笔下的麻雀栩栩如生，像要飞出画纸。",
+    "translation": ""
+  },
+  {
+    "topic": "idiom",
+    "term": "身临其境",
+    "meaning": "仿佛亲自到了那个环境",
+    "example": "耳机里传来海浪声，让人有身临其境之感。",
+    "translation": ""
+  }
+]

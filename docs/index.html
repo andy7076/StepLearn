@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fafaf3">
+  <meta name="description" content="先学一下 StepLearn 是一款安卓学习工具。打开选中的应用时，先学几个英语单词或成语，全部答对再继续。支持离线学习和错题复习。">
+  <meta name="referrer" content="no-referrer">
+  <title>先学一下 StepLearn · 打开应用前，学几个词</title>
+  <link rel="icon" type="image/svg+xml" href="./assets/icon.svg">
+  <link rel="stylesheet" href="./style.css">
+  <script defer src="./site.js"></script>
+</head>
+<body>
+  <header id="top" class="wrap">
+    <a class="wordmark" href="#top"><img src="./assets/icon.svg" width="44" height="44" alt="">先学一下 <span lang="en">StepLearn</span></a>
+    <nav aria-label="主导航">
+      <a href="#practice">在线试学</a>
+      <a href="#guide">安装指南</a>
+      <a href="#faq">常见问题</a>
+      <a class="repo" href="https://github.com/andy7076/StepLearn">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m7 7-5 5 5 5M17 7l5 5-5 5M14 3l-4 18"/></svg>
+        GitHub
+      </a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="wrap hero" aria-labelledby="headline">
+      <div class="pitch">
+        <div class="version">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M6 8 3.4 3.6a.7.7 0 0 1 1.2-.7l2.7 4.4a13 13 0 0 1 9.4 0l2.7-4.4a.7.7 0 0 1 1.2.7L18 8a11.7 11.7 0 0 1 6 9.8H0A11.7 11.7 0 0 1 6 8" /><circle cx="6.6" cy="13" r="1.2" fill="var(--paper)"/><circle cx="17.4" cy="13" r="1.2" fill="var(--paper)"/></svg>
+          Android 8.0+ <span>v1.3.0</span>
+        </div>
+        <h1 id="headline">打开应用前，<br><em>先学一下<svg aria-hidden="true" viewBox="0 0 280 22" preserveAspectRatio="none"><path d="M3 9Q92 -3 269 5l-6 3 13 1-2 6 6 2Q159 10 0 21l5-6-5-1Z"/></svg></em>。</h1>
+        <p class="lede">选几个容易刷个不停的应用。下次点开时，先记 3 个单词或成语，答对小测验，再继续使用。</p>
+        <div class="actions">
+          <a class="primary" href="./downloads/StepLearn-1.3.0.apk" download="StepLearn-1.3.0.apk">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2v13m-5-5 5 5 5-5M3 15v4a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-4"/></svg>
+            下载安卓版
+          </a>
+          <a class="try" href="#practice">试学一个词 <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 5l14 14M6 19h13V6"/></svg></a>
+        </div>
+        <div class="alternate">
+          <a id="backup" href="https://cdn.jsdelivr.net/gh/andy7076/StepLearn@v1.3.0/docs/downloads/StepLearn-1.3.0.apk" download="StepLearn-1.3.0.apk">备用下载</a>
+          <button type="button" id="copy" hidden>
+            <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+            <span aria-live="polite">复制备用链接</span>
+          </button>
+        </div>
+        <input id="copy-url" type="url" aria-label="备用下载地址，长按复制" readonly hidden>
+      </div>
+
+      <figure class="product" aria-label="安卓模拟器实测界面">
+        <div class="scene">
+          <svg class="garden" aria-hidden="true" viewBox="0 0 580 560">
+            <path fill="#ffe289" d="M110 443C61 405 4 322 49 219 88 132 157 145 226 87c86-73 204-66 266 36s87 277-15 340c-94 59-295 37-367-20Z"/>
+            <path fill="#f7c654" opacity=".55" d="M97 445c117 12 253-95 386-59 62 17 36 47-5 78-70 52-244 40-347 7Z"/>
+            <g fill="#fffef4"><path d="M3 241q2-19 26-21 6-32 43-28 7-38 42-36 30 1 35 30 26-5 38 16 26-1 32 26Z"/><path d="M404 247q10-29 35-30 2-29 34-32 14-39 52-26 23 9 25 32 20-3 29 12Z"/></g>
+            <g stroke="#214337" stroke-linejoin="round" stroke-linecap="round" stroke-width="3.6">
+              <path fill="#99d6a5" d="M441 454q-14-81 26-98 24-7 8 44 3-106 54-129 35 40-38 134 47-54 72-35 26 41-105 91Z"/>
+              <path fill="none" d="M528 304q-15 66-82 164m20-35 74-47"/>
+              <path fill="#3b9e70" d="M114 403Q2 370 16 319q37-12 72 48-48-84-16-111 37 11 41 90 21-56 46-45 15 32-45 102Z"/>
+              <path fill="none" d="M77 298q16 65 44 109m-73-65 58 53"/>
+            </g>
+            <g stroke="#26382e" stroke-width="5" stroke-linecap="round"><path d="m161 44 14 26m-53-8 33 26m-52 8 31 9"/></g>
+            <g stroke="#21382c" stroke-width="3.5" stroke-linejoin="round">
+              <path fill="#ffcf56" d="M502 62q0 21 24 26-22 4-24 27-3-22-22-27 19-4 22-26Z"/>
+              <path fill="#fffdf5" d="M538 41q0 14 14 16-14 3-14 15-2-12-14-15 12-2 14-16Z"/>
+            </g>
+            <path fill="#fffdf3" d="M160 225q1 24 23 26-23 5-23 28-4-24-25-28 21-3 25-26Z"/>
+          </svg>
+          <div class="device" aria-live="polite">
+            <img src="./assets/study.png" alt="学习卡展示 receipt 的释义、英文例句和中文翻译" width="1080" height="2340" fetchpriority="high">
+            <img src="./assets/quiz.png" alt="测验中需要从四个选项里选出 receipt 的中文释义" width="1080" height="2340" hidden>
+            <img src="./assets/passed.png" alt="全部答对后，点继续使用即可回到原应用" width="1080" height="2340" hidden>
+          </div>
+          <img class="mascot" src="./assets/reader.svg" width="200" height="170" alt="">
+        </div>
+        <figcaption class="screens" role="group" aria-label="切换应用截图" hidden>
+          <button aria-pressed="true" type="button">学习卡</button>
+          <button aria-pressed="false" type="button">小测验</button>
+          <button aria-pressed="false" type="button">通过后</button>
+        </figcaption>
+      </figure>
+    </section>
+
+    <section class="sample" id="practice" aria-labelledby="trial-title">
+      <div class="wrap section-grid">
+        <div>
+          <h2 id="trial-title">先试学一个词</h2>
+          <p>从下面挑一个主题，看看例句，再凭记忆选出词义。答错的题会重新出现，直到你答对为止。</p>
+          <div class="topics" role="group" aria-label="试学主题" hidden>
+            <button type="button" aria-pressed="true">日常英语</button>
+            <button type="button" aria-pressed="false">旅行英语</button>
+            <button type="button" aria-pressed="false">职场英语</button>
+            <button type="button" aria-pressed="false">常用成语</button>
+          </div>
+          <p class="note">应用内置 120 个英语词汇和 30 个成语。每轮可学 1、3、5 或 10 个。</p>
+        </div>
+        <div class="desk">
+          <article class="lesson" aria-label="试学卡片">
+            <div class="lesson-head"><span id="topic-name">日常英语</span><span id="stage">学习卡</span></div>
+            <div class="exercise" aria-live="polite" aria-atomic="true">
+              <h3 id="term" lang="en" tabindex="-1">parcel</h3>
+              <div id="meaning">包裹</div>
+              <div id="example"><p lang="en">A parcel arrived for you this morning.</p><p>今天早上有个包裹寄给你。</p></div>
+              <div id="answers" hidden></div>
+              <div id="response"></div>
+            </div>
+            <button id="next" class="primary" type="button" hidden>开始测验</button>
+            <noscript><p>启用浏览器的 JavaScript 即可在本页答题。</p></noscript>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="wrap resources section-grid">
+      <div id="guide">
+        <h2>安装与使用</h2>
+        <ol>
+          <li><strong>安装 APK</strong>在安卓手机上打开下载的安装包，按系统提示安装。升级时直接覆盖安装，保留原有记录。</li>
+          <li><strong>选择应用</strong>在首页点「选择应用」，勾选想少刷的应用并保存。也可以先点「开始练习」，体验一次完整测验。</li>
+          <li><strong>开启守护</strong>阅读授权说明，在系统无障碍设置的「已下载的应用」中开启「先学一下」。首页显示「守护中」后，回到桌面打开选中的应用。</li>
+        </ol>
+      </div>
+      <div id="faq">
+        <h2>常见问题</h2>
+        <details>
+          <summary>为什么需要无障碍服务？</summary>
+          <p>服务通过窗口切换事件识别当前应用，在选中的应用上显示学习页。它不读取屏幕文字，也不截屏。你可以点「返回桌面」放弃这一轮，或在系统设置中随时关闭服务。</p>
+          <p>学习页在应用进入前台后才会显示。原应用的画面可能短暂可见，音视频也可能继续播放。</p>
+        </details>
+        <details>
+          <summary>记录存在哪里？什么时候联网？</summary>
+          <p>应用名单、学习进度和错题保存在手机里。学习和测验可离线完成，检查更新和下载新版时需要联网。卸载或清除应用数据会丢失记录。</p>
+        </details>
+        <details>
+          <summary>刚答过题，再次打开还要学吗？</summary>
+          <p>默认每次进入都要学习。在「重复验证」中可以设置 5、15、30 或 60 分钟免测。各应用分别计时，时间到了也不会打断当前使用。</p>
+        </details>
+        <details>
+          <summary>答错的词还能再练吗？</summary>
+          <p>错题会在这轮测验的最后再考，也会收进「错题本」。在错题本里复习时，第一次就答对的词会在完成本轮后移除。</p>
+        </details>
+        <details>
+          <summary>ColorOS 清理后台后，守护中断怎么办？</summary>
+          <p>请先检查系统无障碍开关。若开关已打开但服务仍未连接，尝试关闭再重新开启。原有名单和规则会保留。</p>
+          <p>建议保留「防误清理」和常驻通知，退出时点「关闭页面，继续守护」。如仍受限，可在应用详情的耗电管理中选择「完全允许后台行为」，这样可能增加耗电。系统强行停止仍会中断服务。</p>
+        </details>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <a class="wordmark" href="#top"><img src="./assets/icon.svg" alt="" width="36" height="36">先学一下 <span lang="en">StepLearn</span></a>
+      <a href="https://github.com/andy7076/StepLearn/releases">版本记录</a>
+      <a href="https://github.com/andy7076/StepLearn/issues">反馈问题</a>
+      <a href="#top">回到顶部 ↑</a>
+    </div>
+  </footer>
+</body>
+</html>

@@ -1,0 +1,17 @@
+.gradle/
+.idea/
+build/
+*.iml
+local.properties
+*.jks
+*.keystore
+.DS_Store
+*.keystore.*
+*.p12
+*.pem
+*.der
+*.key
+*.idsig
+.env*
+__pycache__/
+*.class
