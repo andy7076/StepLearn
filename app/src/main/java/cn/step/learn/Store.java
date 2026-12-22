@@ -38,6 +38,17 @@ final class Store {
         prefs(c).edit().putBoolean("showStatus",show).apply();
         GuardStatusService.sync(c);
     }
+    static boolean backup(Context c) { return prefs(c).getBoolean("backup",false); }
+    static void backup(Context c, boolean enabled) {
+        SharedPreferences.Editor update=prefs(c).edit().putBoolean("backup",enabled);
+        if (enabled) update.putBoolean("showStatus",true);
+        update.apply();
+        GuardStatusService.sync(c);
+    }
+    static void updateGuard(Context c) {
+        if (GateService.connected()) GateService.refresh();
+        else { GuardStatusService.sync(c); GateService.changed(); }
+    }
     static boolean everConnected(Context c) { return prefs(c).getBoolean("connectedBefore", false); }
     static void noteConnection(Context c) {
         if (!everConnected(c)) prefs(c).edit().putBoolean("connectedBefore", true).apply();
@@ -74,21 +85,21 @@ final class Store {
         SharedPreferences.Editor e = p.edit().putBoolean("enabled", on);
         if (!on) clearPasses(p,e,Collections.emptySet());
         e.apply();
-        GateService.refresh();
+        updateGuard(c);
     }
     static void select(Context c, Set<String> packages) {
         SharedPreferences p = prefs(c);
         SharedPreferences.Editor e = p.edit().putStringSet("targets", new HashSet<>(packages));
         clearPasses(p,e,packages);
         e.apply();
-        GateService.refresh();
+        updateGuard(c);
     }
     static void set(Context c, String name, int value) {
         SharedPreferences p = prefs(c);
         SharedPreferences.Editor e = p.edit().putInt(name, value);
         if ("minutes".equals(name) && value != minutes(c)) clearPasses(p,e,Collections.emptySet());
         e.apply();
-        GateService.refresh();
+        updateGuard(c);
     }
     static String label(Context c, String pkg) {
         PackageManager pm = c.getPackageManager();

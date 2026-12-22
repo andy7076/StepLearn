@@ -24,9 +24,9 @@ public final class MainActivity extends Activity {
     private boolean watchingSettings;
     private boolean hadSystemStop;
     private boolean statusRunning;
-    private boolean leavingHome, openingSettings, timedOut;
+    private boolean openingSettings, configuringBackup;
+    private final GuardState.Connection connection=new GuardState.Connection();
     private final Runnable connectionTimeout = () -> {
-        timedOut = true;
         if (current == Page.HOME && state == GuardState.WAITING && !isFinishing()) home();
     };
     private enum Page { HOME, APPS, REVIEW, PRACTICE }
@@ -75,21 +75,25 @@ public final class MainActivity extends Activity {
         boolean configuredBefore = Store.everConnected(this) || (hadSystemStop && !Store.targets(this).isEmpty());
         GuardState next = GuardState.resolve(GateService.connected(),GateService.authorized(this),
                 configuredBefore,!Store.enabled(this),!Store.targets(this).isEmpty());
-        if (next != GuardState.WAITING) timedOut = false;
-        return next==GuardState.WAITING && timedOut ? GuardState.DETACHED : next;
+        return connection.display(next,SystemClock.elapsedRealtime(),GuardStatusService.usingBackup());
     }
     private final Runnable update = () -> {
-        if (current == Page.HOME && !isFinishing() &&
+        if (isFinishing()) return;
+        applyRecentTaskChoice();
+        if (current == Page.HOME &&
                 (state != guardState() || statusRunning != GuardStatusService.running())) home();
     };
     private final android.database.ContentObserver accessObserver =
             new android.database.ContentObserver(new Handler(Looper.getMainLooper())) {
-        @Override public void onChange(boolean selfChange) { update.run(); }
+        @Override public void onChange(boolean selfChange) {
+            GuardStatusService.sync(MainActivity.this);
+            update.run();
+        }
     };
     @Override protected void onResume() {
         super.onResume();
-        leavingHome=false;
         openingSettings=false;
+        updates.onResume();
         GateService.listen(update);
         try {
             getContentResolver().registerContentObserver(
@@ -100,7 +104,11 @@ public final class MainActivity extends Activity {
         GuardStatusService.sync(this);
         if (current == Page.HOME) home();
         else if (current == Page.REVIEW) review();
-        updates.onResume();
+        applyRecentTaskChoice();
+        if (configuringBackup) {
+            configuringBackup=false;
+            root.post(()->{ if (!isFinishing() && !isDestroyed() && current==Page.HOME) backupOptions(); });
+        }
     }
     @Override protected void onPause() {
         root.removeCallbacks(connectionTimeout);
@@ -109,12 +117,13 @@ public final class MainActivity extends Activity {
         watchingSettings=false;
         super.onPause();
     }
-    private boolean autoClose() {
-        return state == GuardState.ACTIVE && Store.closeOnLeave(this) && !updates.isBusy();
+    private boolean protectedTask() {
+        return GuardState.hideTask(Store.closeOnLeave(this), Store.enabled(this),
+                !Store.targets(this).isEmpty(), GateService.connected(), GateService.authorized(this));
     }
     private void applyRecentTaskChoice() {
-        // Keep unfinished exercises and app selections available in the switcher.
-        boolean close = current == Page.HOME && autoClose() && !openingSettings;
+        // Exclude this task consistently. Finishing it is a separate decision.
+        boolean close = protectedTask();
         try {
             for (android.app.ActivityManager.AppTask task :
                     getSystemService(android.app.ActivityManager.class).getAppTasks()) {
@@ -126,15 +135,13 @@ public final class MainActivity extends Activity {
             }
         } catch (IllegalArgumentException | SecurityException ignored) { /* Task already closing. */ }
     }
-    @Override protected void onUserLeaveHint() {
-        super.onUserLeaveHint();
-        leavingHome = current == Page.HOME && autoClose() && !openingSettings;
-    }
     @Override protected void onStop() {
         super.onStop();
-        if (leavingHome && current == Page.HOME && !isFinishing() && !isChangingConfigurations()
-                && !isInMultiWindowMode() && !openingSettings && autoClose()) closePage();
-        leavingHome=false;
+        if (current==Page.HOME && !isFinishing() && !isChangingConfigurations()
+                && !isInMultiWindowMode() && !openingSettings && !updates.isBusy()
+                && !configuringBackup && protectedTask()
+                && !getSystemService(android.app.KeyguardManager.class).isKeyguardLocked()
+                && getSystemService(PowerManager.class).isInteractive()) closePage();
     }
     @Override protected void onDestroy() {
         updates.dispose();
@@ -167,11 +174,13 @@ public final class MainActivity extends Activity {
         state = guardState();
         applyRecentTaskChoice();
         root.removeCallbacks(connectionTimeout);
-        if (state==GuardState.WAITING) root.postDelayed(connectionTimeout,5000);
+        if (state==GuardState.WAITING)
+            root.postDelayed(connectionTimeout,connection.remaining(SystemClock.elapsedRealtime()));
         statusRunning = GuardStatusService.running();
         Set<String> selected = Store.targets(this);
         LinearLayout guardTitle = section(body,"应用守护");
-        boolean active = state == GuardState.ACTIVE;
+        boolean backup = state == GuardState.BACKUP;
+        boolean active = state == GuardState.ACTIVE || backup;
         boolean interrupted = state == GuardState.INTERRUPTED || state == GuardState.DETACHED;
         int statusColor = active ? GREEN : interrupted ? RED : MUTED;
         LinearLayout status = u.fit(guardTitle,u.pad(u.row(),9,5));
@@ -194,7 +203,13 @@ public final class MainActivity extends Activity {
         u.line(a,65);
         LinearLayout auth = row(a, "shield", "无障碍服务",0xfff0eafd,0xff7759ac,this::permission);
         value(auth,state.action,active || state==GuardState.EMPTY ? MUTED : GREEN);
-        if (active) {
+        if (active || state==GuardState.DETACHED || state==GuardState.WAITING) {
+            u.line(a,65);
+            boolean ready=Store.backup(this) && Backup.ready(this);
+            String label = backup ? "正在接替" : !Store.backup(this) ? "去设置" :
+                    !ready ? "待完善" : active ? "已就绪" : "检查状态";
+            value(row(a,"shield","备用守护",MINT,GREEN,this::backupOptions),label,
+                    active && !backup && ready ? MUTED : GREEN);
             boolean notices = getSystemService(android.app.NotificationManager.class).areNotificationsEnabled();
             String detail = !Store.showStatus(this) ? "已关闭" : !notices ? "允许通知" :
                     statusRunning ? "运行中" : "检查状态";
@@ -203,15 +218,16 @@ public final class MainActivity extends Activity {
             value(notice,detail,statusRunning && notices ? MUTED : GREEN);
             LinearLayout safety = u.add(a,u.pad(u.row(),16,12),0);
             safety.setBackground(u.box(0xffedf6ef,18));
-            u.flex(safety,u.text(autoClose() ? "防误清理已开 · 离开首页不留任务卡" : "防误清理已关 · 保留最近任务卡",13,GREEN,true));
+            u.flex(safety,u.text(protectedTask() ? "防误清理已开 · 离开后不留任务卡" : "防误清理已关 · 保留最近任务卡",13,GREEN,true));
             u.glyph(safety,"next",GREEN,15);
             u.tap(safety,MINT,18,this::recentChoice);
         }
-        if (interrupted || state==GuardState.WAITING) {
-            TextView tip = u.add(a,u.text(state == GuardState.DETACHED ?
-                    "系统开关仍开着，但守护尚未运行。若持续未连接，请在系统设置里关闭再开启「先学一下」。" : interrupted ?
+        if (interrupted || state==GuardState.WAITING || backup) {
+            TextView tip = u.add(a,u.text(backup ?
+                    "无障碍暂时断开。备用守护已接替，可以照常使用。系统恢复后会自动切回。" : state == GuardState.DETACHED ?
+                    "系统开关已开启，但服务已断开。可启用备用守护，或前往设置重开无障碍。" : interrupted ?
                     "系统已关闭无障碍服务。名单和规则已保留，点上方「恢复守护」即可重新授权。" :
-                    "授权仍在，正在等待系统连接。连接后会自动恢复，无需重选应用。",13,MUTED,false),0);
+                    "正在确认系统连接，名单和学习规则已保留。",13,MUTED,false),0);
             tip.setPadding(u.d(16),0,u.d(16),u.d(15));tip.setLineSpacing(u.d(3),1);
             u.tap(tip,Color.TRANSPARENT,18,this::permission);
         }
@@ -288,7 +304,7 @@ public final class MainActivity extends Activity {
         new AppPicker(u,page,()->{
             if (current != Page.APPS) return;
             home();
-            if (!Store.targets(this).isEmpty() && state != GuardState.ACTIVE && state != GuardState.WAITING) permission();
+            if (!Store.targets(this).isEmpty() && state != GuardState.ACTIVE && state != GuardState.BACKUP && state != GuardState.WAITING) permission();
         });
     }
     private void header(LinearLayout page,String title) {
@@ -371,9 +387,23 @@ public final class MainActivity extends Activity {
     private void permission() {
         boolean connected = GateService.connected();
         boolean waiting = !connected && Boolean.TRUE.equals(GateService.authorized(this));
-        if (waiting && Store.enabled(this)) {
-            Sheet waitingSheet = new Sheet("检查服务连接","系统开关仍开着，但未检测到服务。若持续未连接，请在系统无障碍设置里关闭再开启「先学一下」。名单和学习规则会保留。");
-            waitingSheet.action("返回首页",()->{},true);
+        if (waiting && !Store.enabled(this)) {
+            boolean ready=Store.backup(this) && Backup.ready(this);
+            Sheet paused=new Sheet("恢复应用守护",ready ?
+                    "无障碍已经授权，系统暂未连接。点「恢复守护」后，备用守护会接替，无需重开系统开关。" :
+                    "无障碍已经授权，系统暂未连接。恢复后可以设置备用守护，或前往系统设置检查连接。");
+            paused.action("恢复守护",()->{ Store.enable(this,true); home(); },true);
+            paused.action("继续暂停",()->{},false);
+            paused.show();
+            return;
+        }
+        if (waiting) {
+            boolean backup=GuardStatusService.usingBackup();
+            Sheet waitingSheet = new Sheet(backup ? "备用守护中" : "恢复应用守护",
+                    backup ? "备用守护正在接替，系统恢复连接后会自动切回无障碍。你可以随时暂停两种守护。" :
+                    "无障碍已授权，系统还没有连接。设置备用守护后，再次打开本应用便可接替。也可以在系统设置中关闭再开启本服务。");
+            waitingSheet.action(backup ? "管理备用守护" : "设置备用守护",this::backupOptions,true);
+            waitingSheet.action("暂停守护",()->{ Store.enable(this,false); home(); },false);
             waitingSheet.action("系统无障碍设置",this::settings,false);
             waitingSheet.show();
             return;
@@ -390,7 +420,7 @@ public final class MainActivity extends Activity {
             "打开所选应用时，无障碍服务识别前台应用并显示学习卡。可随时返回桌面。不读取屏幕内容。学习和守护离线运行，仅手动更新时联网。守护时默认使用前台服务，常驻通知可单独关闭。"
             + (connected ? "\n\n暂停守护会保留学习记录。也可在系统设置里关闭服务。"
                 : "\n\n在系统的无障碍设置里找到「先学一下」，打开服务开关。部分手机将它放在「已下载的应用」中。"));
-        if (connected || waiting) {
+        if (connected) {
             boolean on = Store.enabled(this);
             sheet.action(on?"暂停守护":"恢复守护",()->{ Store.enable(this,!on); home(); },true);
             sheet.action("查看后台运行设置",this::backgroundHelp,false);
@@ -401,9 +431,55 @@ public final class MainActivity extends Activity {
         }
         sheet.show();
     }
+    private void grantBackup(String action) {
+        configuringBackup=true;
+        try { systemPage(new Intent(action,android.net.Uri.parse("package:"+getPackageName()))); }
+        catch (ActivityNotFoundException | SecurityException unavailable) {
+            try { systemPage(new Intent(action)); }
+            catch (ActivityNotFoundException | SecurityException absent) {
+                configuringBackup=false;
+                Toast.makeText(this,"请在系统特殊应用权限中找到「先学一下」",Toast.LENGTH_LONG).show();
+            }
+        }
+    }
+    private void backupOptions() {
+        boolean usage=Backup.usage(this), overlay=Backup.overlay(this), notices=Backup.notices(this);
+        boolean enabled=Store.backup(this);
+        boolean ready=usage && overlay && notices;
+        Sheet sheet=new Sheet("备用守护",
+                "系统开关仍开着、无障碍却断开时，重新打开「先学一下」即可接替。主服务恢复后自动切回。"
+                +"\n\n仅在接替时，通过使用情况访问判断近期前台切换，用悬浮窗显示学习页。不保存使用历史。可能稍有延迟并增加耗电。若系统显示应用列表，请选择「先学一下」。"
+                +"\n\n使用情况访问　"+(usage?"已允许":"待允许")
+                +"\n悬浮窗　　　　　"+(overlay?"已允许":"待允许")
+                +"\n常驻通知　　　　"+(notices && Store.showStatus(this)?"已开启":"待开启"));
+        if (!usage) sheet.action("允许使用情况访问",()->grantBackup(Settings.ACTION_USAGE_ACCESS_SETTINGS),true);
+        if (!overlay) sheet.action("允许显示在其他应用上层",()->grantBackup(Settings.ACTION_MANAGE_OVERLAY_PERMISSION),usage);
+        if (!notices) sheet.action("允许常驻通知",()->{
+            configuringBackup=true;
+            if (getSystemService(android.app.NotificationManager.class).areNotificationsEnabled()) {
+                try {
+                    systemPage(new Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                            .putExtra(Settings.EXTRA_APP_PACKAGE,getPackageName())
+                            .putExtra(Settings.EXTRA_CHANNEL_ID,GuardStatusService.CHANNEL));
+                } catch (ActivityNotFoundException e) { requestNotices(); }
+            } else requestNotices();
+        },usage && overlay);
+        if (ready && (!enabled || !Store.showStatus(this) || (!GateService.connected() && !GuardStatusService.usingBackup())))
+            sheet.action(enabled && Store.showStatus(this) ? "重新启动备用守护" : "开启备用守护和常驻通知",()->{
+                Store.backup(this,true);
+                home();
+            },true);
+        if (enabled) sheet.action("关闭备用守护",()->{Store.backup(this,false);home();},false);
+        if (enabled && ready) sheet.action("管理系统权限",()->{
+            systemPage(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    android.net.Uri.parse("package:"+getPackageName())));
+        },false);
+        if (!enabled) sheet.action("暂不开启",()->{},false);
+        sheet.show();
+    }
     private void recentChoice() {
         Sheet sheet = new Sheet("防误清理",
-                "部分手机上划任务卡会中断守护。开启后，守护期间离开首页会自动关闭页面，不在最近任务里留卡片。可从桌面图标或通知重新进入。\n\n如需停止学习拦截，点「无障碍服务」里的「暂停守护」，或从通知栏暂停。");
+                "部分手机上划任务卡会中断守护。开启后，守护期间所有页面都会从最近任务中隐藏。可从桌面或通知重新进入，未完成的练习和编辑会尽量保留。\n\n如需停止学习拦截，点「无障碍服务」里的「暂停守护」，或从通知栏暂停。");
         boolean on = Store.closeOnLeave(this);
         sheet.action(on ? "关闭防误清理，保留任务卡" : "开启防误清理",()->{
             Store.closeOnLeave(this,!on);
@@ -414,7 +490,7 @@ public final class MainActivity extends Activity {
     }
     private void about() {
         Sheet sheet = new Sheet("先学一下 · StepLearn",
-                "守护名单、学习进度和错题只保存在这台设备上。学习和守护无需网络。\n\n仅在你主动检查或下载更新时，应用才会访问发布站点和备用下载源。请求不附带应用名单、学习记录和设备标识。安装前会核验安装包和签名，最后由你在系统界面确认。");
+                "守护名单、学习进度和错题只保存在这台设备上。学习和守护无需网络。可选的备用守护只在无障碍已授权但未连接时检测近期前台切换，不保存使用历史。\n\n仅在你主动检查或下载更新时，应用才会访问发布站点和备用下载源。请求不附带应用名单、学习记录和设备标识。安装前会核验安装包和签名，最后由你在系统界面确认。");
         sheet.action("打开项目主页",()->{
             try { systemPage(new Intent(Intent.ACTION_VIEW,android.net.Uri.parse(UpdateSources.home()))); }
             catch (ActivityNotFoundException ex) {
@@ -433,7 +509,7 @@ public final class MainActivity extends Activity {
         boolean notifications = getSystemService(android.app.NotificationManager.class).areNotificationsEnabled();
         boolean enabled = Store.showStatus(this);
         Sheet sheet = new Sheet("常驻通知",
-                "守护期间使用前台服务，通知栏可查看状态、暂停守护。建议在 ColorOS 上开启。后台运行可能增加少量耗电。"
+                "守护期间使用前台服务，通知栏可查看状态、暂停守护。建议在 ColorOS 上开启。关闭常驻通知也会停用备用守护。后台运行可能增加少量耗电。"
                 + (notifications ? "" : "\n\n系统尚未允许通知，允许后可在通知栏查看状态。"));
         if (!notifications || !enabled || !GuardStatusService.running()) {
             sheet.action(!notifications ? "允许通知" : "开启常驻通知",()->{
@@ -460,7 +536,7 @@ public final class MainActivity extends Activity {
         } catch (ActivityNotFoundException unavailable) { backgroundHelp(); }
     }
     private void backgroundHelp() {
-        Sheet help = new Sheet("关闭页面后继续守护","请在首页用「关闭页面，继续守护」或返回键退出。若清理后台后守护中断，可在应用详情的耗电管理中允许后台运行，或在最近任务中锁定「先学一下」。\n\n这些设置可能增加耗电。手动强行停止或关闭无障碍服务后，需重新授权。");
+        Sheet help = new Sheet("关闭页面后继续守护","请在首页用「关闭页面，继续守护」或返回键退出。若清理后台后守护中断，可在应用详情的耗电管理中允许后台运行，或在最近任务中锁定「先学一下」。\n\n这些设置可能增加耗电。若系统开关已开但未连接，可配置备用守护。主动关闭无障碍会同时停止两种守护。");
         help.action("打开应用详情",()->{
             try { systemPage(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                     android.net.Uri.parse("package:"+getPackageName()))); }
@@ -469,6 +545,12 @@ public final class MainActivity extends Activity {
         help.show();
     }
     private void settings() {
+        try {
+            Intent detail=new Intent("android.settings.ACCESSIBILITY_DETAILS_SETTINGS")
+                    .putExtra(Intent.EXTRA_COMPONENT_NAME,new ComponentName(this,GateService.class).flattenToString());
+            systemPage(detail);
+            return;
+        } catch (ActivityNotFoundException | SecurityException ignored) { }
         try { systemPage(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)); }
         catch (ActivityNotFoundException ex) { startActivity(new Intent(Settings.ACTION_SETTINGS)); }
     }

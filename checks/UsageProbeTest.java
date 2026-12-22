@@ -1,0 +1,65 @@
+package cn.step.learn;
+
+import java.util.Arrays;
+import java.util.HashSet;
+
+/** Synthetic windows as returned by overlapping UsageStats queries. */
+public final class UsageProbeTest {
+    static void expect(UsageTransition state, long now, String expected, boolean reentered) {
+        UsageTransition.Result result = state.finish(now);
+        assert java.util.Objects.equals(result.target, expected) : "wrong foreground at " + now;
+        assert result.reentered == reentered : "wrong session at " + now;
+    }
+
+    public static void main(String[] args) {
+        UsageTransition s = new UsageTransition(new HashSet<>(Arrays.asList("a","b")));
+        s.event(2, true, "other", "X");
+        expect(s, 50, null, false);
+        s.event(100, true, "a", "A");
+        expect(s, 101, "a", false);
+        // The old activity is paused, and the new one appears in the next poll.
+        s.event(100, true, "a", "A");
+        s.event(400, false, "a", "A");
+        expect(s, 410, "a", false);
+        s.event(405, true, "a", "B");
+        s.event(410, false, "a", "A");
+        s.event(310, true, "other", "Y");
+        expect(s, 1000, "a", false);
+        // Even if a complete exit/re-entry occurs inside one query window, re-test.
+        s.event(1500, true, "a", "B");
+        s.event(1300, true, "home", "H");
+        s.event(1200, false, "a", "B");
+        expect(s, 1600, "a", true);
+        s.event(1300, true, "home", "H");
+        s.event(1500, true, "a", "B");
+        expect(s, 1800, "a", false);
+        // Some devices timestamp multiple transitions in the same millisecond.
+        s.event(2000, true, "other", "X");
+        s.event(2000, true, "a", "A");
+        expect(s, 2010, "a", true);
+        s.event(2000, true, "other", "X");
+        s.event(2000, true, "a", "A");
+        expect(s, 2100, "a", false);
+        s.event(2000, true, "other", "X");
+        s.event(2000, true, "a", "A");
+        s.event(2000, true, "b", "B");
+        expect(s, 2200, "b", false);
+        s.event(2210, false, "a", "A");
+        expect(s, 2600, "b", false);
+        // A pause without any new activity must eventually remove the overlay.
+        s.event(2700, false, "b", "B");
+        expect(s, 2710, "b", false);
+        expect(s, 3300, null, false);
+        s.event(3400, true, "a", null);
+        expect(s, 3410, "a", false);
+        s.event(3500, true, "unselected", "X");
+        expect(s, 3510, null, false);
+        // A target already paused before the first poll must not cover the next app.
+        s.event(3600, true, "a", "A");
+        s.event(3680, false, "a", "A");
+        expect(s, 3690, null, false);
+        s.event(3695, true, "a", "B");
+        expect(s, 3700, "a", false);
+        System.out.println("PASS: delayed, overlapping and out-of-order usage events, app exits and re-entry");
+    }
+}

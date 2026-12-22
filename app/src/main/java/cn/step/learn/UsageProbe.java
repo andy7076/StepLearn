@@ -1,0 +1,194 @@
+package cn.step.learn;
+
+import android.app.AppOpsManager;
+import android.app.KeyguardManager;
+import android.app.usage.UsageEvents;
+import android.app.usage.UsageEventsQuery;
+import android.app.usage.UsageStatsManager;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
+import android.os.Build;
+import android.os.Handler;
+import android.os.HandlerThread;
+import android.os.Looper;
+import android.os.PowerManager;
+import android.os.Process;
+import android.provider.Settings;
+
+import java.util.HashSet;
+import java.util.Objects;
+import java.util.Set;
+import java.util.function.Consumer;
+
+/** Optional foreground-service fallback. Start, stop and callbacks run on the main thread. */
+final class UsageProbe {
+    private static final int POLL_MS = 450;
+    private final Context context;
+    private final Set<String> targets;
+    private final Consumer<String> foreground;
+    private final Runnable failed;
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private final PowerManager power;
+    private final KeyguardManager keyguard;
+    private final UsageStatsManager usage;
+    private final AppOpsManager ops;
+    private boolean registered;
+    private String shown;
+    private Poller poller;
+    private long offAt;
+
+    UsageProbe(Context ctx, Set<String> targets, Consumer<String> foreground, Runnable failed) {
+        context = ctx.getApplicationContext();
+        this.targets = new HashSet<>(targets);
+        this.foreground = foreground;
+        this.failed = failed;
+        power = context.getSystemService(PowerManager.class);
+        keyguard = context.getSystemService(KeyguardManager.class);
+        usage = context.getSystemService(UsageStatsManager.class);
+        ops = context.getSystemService(AppOpsManager.class);
+    }
+
+    private boolean unlocked() {
+        return power != null && keyguard != null && power.isInteractive() && !keyguard.isKeyguardLocked();
+    }
+
+    private final Runnable wake = this::resume;
+    private final BroadcastReceiver screen = new BroadcastReceiver() {
+        @Override public void onReceive(Context c, Intent intent) {
+            main.removeCallbacks(wake);
+            if (Intent.ACTION_SCREEN_OFF.equals(intent.getAction())) {
+                suspend();
+            } else {
+                resume();
+                // Some devices deliver USER_PRESENT just before the lock screen disappears.
+                if (registered && poller == null) main.postDelayed(wake, 400);
+            }
+        }
+    };
+
+    void start() {
+        if (registered || targets.isEmpty()) return;
+        if (power == null || keyguard == null || usage == null || ops == null) {
+            failed.run();
+            return;
+        }
+        IntentFilter filter = new IntentFilter(Intent.ACTION_SCREEN_OFF);
+        filter.addAction(Intent.ACTION_SCREEN_ON);
+        filter.addAction(Intent.ACTION_USER_PRESENT);
+        try {
+            if (Build.VERSION.SDK_INT >= 33) {
+                context.registerReceiver(screen, filter, Context.RECEIVER_NOT_EXPORTED);
+            } else {
+                context.registerReceiver(screen, filter);
+            }
+            registered = true;
+            resume();
+        } catch (RuntimeException unavailable) {
+            stop();
+            failed.run();
+        }
+    }
+
+    void stop() {
+        if (registered) {
+            registered = false;
+            context.unregisterReceiver(screen);
+        }
+        main.removeCallbacks(wake);
+        suspend();
+    }
+
+    private void suspend() {
+        offAt = System.currentTimeMillis();
+        if (poller != null) {
+            poller.thread.quit();
+            poller = null;
+        }
+        publish(null);
+    }
+
+    private void resume() {
+        if (!registered || poller != null || !unlocked()) return;
+        poller = new Poller(offAt);
+        poller.worker.post(poller);
+    }
+
+    private void publish(String pkg) {
+        if (Objects.equals(pkg, shown)) return;
+        shown = pkg;
+        foreground.accept(pkg);
+    }
+
+    // A new poller on each unlock makes stale results harmless, even if a Binder call was in flight.
+    private final class Poller implements Runnable {
+        final HandlerThread thread = new HandlerThread("StepLearnUsage", Process.THREAD_PRIORITY_BACKGROUND);
+        final Handler worker;
+        final long since;
+        UsageTransition state = new UsageTransition(targets);
+        long lastQuery;
+
+        Poller(long since) {
+            this.since = since;
+            thread.start();
+            worker = new Handler(thread.getLooper());
+        }
+
+        @Override public void run() {
+            try {
+                UsageTransition.Result result = query();
+                main.post(() -> completed(result));
+            } catch (RuntimeException unavailable) {
+                main.post(() -> completed(null));
+            }
+        }
+
+        private UsageTransition.Result query() {
+            if (ops.checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS,
+                    Process.myUid(), context.getPackageName()) != AppOpsManager.MODE_ALLOWED
+                    || !Settings.canDrawOverlays(context)) return null;
+            long now = System.currentTimeMillis();
+            if (now < lastQuery) {
+                state = new UsageTransition(targets);
+                lastQuery = 0;
+            }
+            // Overlap recent windows to include events delivered late. Do not inspect older history.
+            long from = Math.max(now - 8_000, lastQuery - 2_000);
+            if (since <= now) from = Math.max(from, since);
+            lastQuery = now;
+            UsageEvents events;
+            if (Build.VERSION.SDK_INT >= 35) {
+                events = usage.queryEvents(new UsageEventsQuery.Builder(from, now + 1)
+                        .setEventTypes(UsageEvents.Event.ACTIVITY_RESUMED, UsageEvents.Event.ACTIVITY_PAUSED)
+                        .build());
+            } else {
+                events = usage.queryEvents(from, now + 1);
+            }
+            if (events == null) return null;
+            UsageEvents.Event e = new UsageEvents.Event();
+            while (events.getNextEvent(e)) {
+                int type = e.getEventType();
+                if (type == UsageEvents.Event.ACTIVITY_RESUMED || type == UsageEvents.Event.ACTIVITY_PAUSED) {
+                    state.event(e.getTimeStamp(), type == UsageEvents.Event.ACTIVITY_RESUMED,
+                            e.getPackageName(), e.getClassName());
+                }
+            }
+            return state.finish(now);
+        }
+
+        private void completed(UsageTransition.Result result) {
+            if (poller != this) return;
+            if (!unlocked()) {
+                suspend();
+            } else if (result == null) {
+                stop();
+                failed.run();
+            } else {
+                if (result.reentered) publish(null);
+                if (poller == this) publish(result.target);
+                if (poller == this) worker.postDelayed(this, POLL_MS);
+            }
+        }
+    }
+}
