@@ -15,19 +15,20 @@ import android.os.HandlerThread;
 import android.os.Looper;
 import android.os.PowerManager;
 import android.os.Process;
+import android.os.SystemClock;
 import android.provider.Settings;
 
 import java.util.HashSet;
 import java.util.Objects;
 import java.util.Set;
-import java.util.function.Consumer;
+import java.util.function.BiConsumer;
 
 /** Optional foreground-service fallback. Start, stop and callbacks run on the main thread. */
 final class UsageProbe {
     private static final int POLL_MS = 450;
     private final Context context;
     private final Set<String> targets;
-    private final Consumer<String> foreground;
+    private final BiConsumer<String, Boolean> foreground;
     private final Runnable failed;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final PowerManager power;
@@ -38,8 +39,34 @@ final class UsageProbe {
     private String shown;
     private Poller poller;
     private long offAt;
+    private final Runnable onHealth;
+    private GuardState health = GuardState.CHECKING;
+    private long lastRestart;
+    GuardState health() { return health; }
 
-    UsageProbe(Context ctx, Set<String> targets, Consumer<String> foreground, Runnable failed) {
+    private void report(GuardState next) {
+        if (health == next) return;
+        health = next;
+        onHealth.run();
+    }
+
+    // Some devices finish unlocking well after USER_PRESENT. Reconcile on
+    // each service check as well as on broadcasts, without polling when locked.
+    void ensureRunning() {
+        if (!registered || !unlocked()) return;
+        long now = SystemClock.elapsedRealtime();
+        if (poller != null && now - poller.heartbeat > 6000) {
+            report(GuardState.LIMITED);
+            if (lastRestart != 0 && now - lastRestart < 30000) return;
+            lastRestart = now;
+            poller.thread.quit();
+            poller = null;
+        }
+        resume();
+    }
+
+    UsageProbe(Context ctx, Set<String> targets, BiConsumer<String, Boolean> foreground, Runnable failed, Runnable onHealth) {
+        this.onHealth = onHealth;
         context = ctx.getApplicationContext();
         this.targets = new HashSet<>(targets);
         this.foreground = foreground;
@@ -106,7 +133,8 @@ final class UsageProbe {
             poller.thread.quit();
             poller = null;
         }
-        publish(null);
+        publish(null,false);
+        if (registered) report(GuardState.CHECKING);
     }
 
     private void resume() {
@@ -115,10 +143,10 @@ final class UsageProbe {
         poller.worker.post(poller);
     }
 
-    private void publish(String pkg) {
+    private void publish(String pkg, boolean launch) {
         if (Objects.equals(pkg, shown)) return;
         shown = pkg;
-        foreground.accept(pkg);
+        foreground.accept(pkg,launch);
     }
 
     // A new poller on each unlock makes stale results harmless, even if a Binder call was in flight.
@@ -128,6 +156,9 @@ final class UsageProbe {
         final long since;
         UsageTransition state = new UsageTransition(targets);
         long lastQuery;
+        final long started = SystemClock.elapsedRealtime();
+        long heartbeat = started;
+        boolean observed;
 
         Poller(long since) {
             this.since = since;
@@ -154,17 +185,20 @@ final class UsageProbe {
                 lastQuery = 0;
             }
             // Overlap recent windows to include events delivered late. Do not inspect older history.
-            long from = Math.max(now - 8_000, lastQuery - 2_000);
+            long from = now - 8_000;
             if (since <= now) from = Math.max(from, since);
             lastQuery = now;
-            UsageEvents events;
+            // Some OEMs return an empty filtered stream despite granting access.
+            // Use the same short, overlapping time window with the legacy API.
+            UsageEvents events = null;
             if (Build.VERSION.SDK_INT >= 35) {
-                events = usage.queryEvents(new UsageEventsQuery.Builder(from, now + 1)
-                        .setEventTypes(UsageEvents.Event.ACTIVITY_RESUMED, UsageEvents.Event.ACTIVITY_PAUSED)
-                        .build());
-            } else {
-                events = usage.queryEvents(from, now + 1);
+                try {
+                    events = usage.queryEvents(new UsageEventsQuery.Builder(from, now + 1)
+                            .setEventTypes(UsageEvents.Event.ACTIVITY_RESUMED, UsageEvents.Event.ACTIVITY_PAUSED)
+                            .build());
+                } catch (RuntimeException unsupported) { /* use the unfiltered overload */ }
             }
+            if (events == null || !events.hasNextEvent()) events = usage.queryEvents(from,now+1);
             if (events == null) return null;
             UsageEvents.Event e = new UsageEvents.Event();
             while (events.getNextEvent(e)) {
@@ -190,8 +224,12 @@ final class UsageProbe {
                 stop();
                 failed.run();
             } else {
-                if (result.reentered) publish(null);
-                if (poller == this) publish(result.target);
+                heartbeat = SystemClock.elapsedRealtime();
+                if (result.lastResume >= 0) observed = true;
+                report(observed ? GuardState.BACKUP :
+                        heartbeat-started > 4500 ? GuardState.LIMITED : GuardState.CHECKING);
+                if (result.reentered) publish(null,false);
+                if (poller == this) publish(result.target,result.launched);
                 if (poller == this) worker.postDelayed(this, POLL_MS);
             }
         }

@@ -68,14 +68,16 @@ public final class MainActivity extends Activity {
     }
     private void closePage() {
         // Finish our own activity, without asking the launcher to clean up the package.
-        if (isTaskRoot()) finishAndRemoveTask();
+        if (isTaskRoot() && !protectedTask()) finishAndRemoveTask();
         else finish();
     }
     private GuardState guardState() {
         boolean configuredBefore = Store.everConnected(this) || (hadSystemStop && !Store.targets(this).isEmpty());
         GuardState next = GuardState.resolve(GateService.connected(),GateService.authorized(this),
                 configuredBefore,!Store.enabled(this),!Store.targets(this).isEmpty());
-        return connection.display(next,SystemClock.elapsedRealtime(),GuardStatusService.usingBackup());
+        if (next==GuardState.WAITING && GuardStatusService.usingBackup())
+            return GuardStatusService.backupState();
+        return connection.display(next,SystemClock.elapsedRealtime(),false);
     }
     private final Runnable update = () -> {
         if (isFinishing()) return;
@@ -178,14 +180,27 @@ public final class MainActivity extends Activity {
         Set<String> selected = Store.targets(this);
         LinearLayout guardTitle = section(body,"应用守护");
         boolean backup = state == GuardState.BACKUP;
+        boolean checking = state == GuardState.CHECKING, limited = state == GuardState.LIMITED;
+        boolean paused = state == GuardState.PAUSED;
         boolean active = state == GuardState.ACTIVE || backup;
-        boolean interrupted = state == GuardState.INTERRUPTED || state == GuardState.DETACHED;
+        boolean interrupted = state == GuardState.INTERRUPTED || state == GuardState.DETACHED || limited;
         int statusColor = active ? GREEN : interrupted ? RED : MUTED;
         LinearLayout status = u.fit(guardTitle,u.pad(u.row(),9,5));
         status.setBackground(u.box(active ? MINT : interrupted ? PINK : 0xffedeFE8,20));
         u.glyph(status,"dot",statusColor,11); u.gap(status,4);
         u.fit(status,u.text(state.label,12,statusColor,true));
-        u.tap(status,Color.TRANSPARENT,20,this::permission);
+        u.tap(status,Color.TRANSPARENT,20,backup || limited || checking ? this::backupOptions : this::permission);
+        u.gap(guardTitle,9);
+        Switch master = u.fit(guardTitle,new Switch(this));
+        master.setMinHeight(u.d(44));
+        master.setContentDescription("应用守护总开关");
+        master.setChecked(Store.enabled(this));
+        master.setOnCheckedChangeListener((v,on)->{
+            Store.enable(this,on);
+            home();
+            if (on && selected.isEmpty()) picker();
+            else if (on && state==GuardState.OFF) permission();
+        });
 
         LinearLayout a = card(body);
         LinearLayout entry = row(a, "apps", "选择应用", MINT, GREEN, this::picker);
@@ -200,11 +215,13 @@ public final class MainActivity extends Activity {
         value(entry, selected.isEmpty() ? "去选择" : selected.size()+" 个", selected.isEmpty() ? GREEN : MUTED);
         u.line(a,65);
         LinearLayout auth = row(a, "shield", "无障碍服务",0xfff0eafd,0xff7759ac,this::permission);
-        value(auth,state.action,active || state==GuardState.EMPTY ? MUTED : GREEN);
-        if (active || state==GuardState.DETACHED || state==GuardState.WAITING) {
+        value(auth,paused ? (GateService.connected() ? "已连接" :
+                Boolean.TRUE.equals(GateService.authorized(this)) ? "已授权" : "未开启") : state.action,
+                active || paused || state==GuardState.EMPTY ? MUTED : GREEN);
+        if (active || limited || checking || state==GuardState.DETACHED || state==GuardState.WAITING) {
             u.line(a,65);
             boolean ready=Store.backup(this) && Backup.ready(this);
-            String label = backup ? "正在接替" : !Store.backup(this) ? "去设置" :
+            String label = backup ? "已检测到切换" : limited ? "点击排查" : checking ? "正在检测" : !Store.backup(this) ? "去设置" :
                     !ready ? "待完善" : active ? "已就绪" : "检查状态";
             value(row(a,"shield","备用守护",MINT,GREEN,this::backupOptions),label,
                     active && !backup && ready ? MUTED : GREEN);
@@ -220,14 +237,16 @@ public final class MainActivity extends Activity {
             u.glyph(safety,"next",GREEN,15);
             u.tap(safety,MINT,18,this::recentChoice);
         }
-        if (interrupted || state==GuardState.WAITING || backup) {
-            TextView tip = u.add(a,u.text(backup ?
-                    "无障碍暂时断开。备用守护已接替，可以照常使用。系统恢复后会自动切回。" : state == GuardState.DETACHED ?
+        if (interrupted || state==GuardState.WAITING || backup || paused || checking) {
+            TextView tip = u.add(a,u.text(paused ? "守护已关，打开应用无需学习。名单、权限设置和学习记录会保留。" :
+                    limited ? "还没检测到应用切换，备用守护可能未生效。点这里重新检测。" :
+                    checking ? "无障碍暂时断开，正在检查备用守护能否识别应用切换。" :
+                    backup ? GuardStatusService.backupDetail() : state == GuardState.DETACHED ?
                     "系统开关已开启，但服务已断开。可启用备用守护，或前往设置重开无障碍。" : interrupted ?
                     "系统已关闭无障碍服务。名单和规则已保留，点上方「恢复守护」即可重新授权。" :
                     "正在确认系统连接，名单和学习规则已保留。",13,MUTED,false),0);
             tip.setPadding(u.d(16),0,u.d(16),u.d(15));tip.setLineSpacing(u.d(3),1);
-            u.tap(tip,Color.TRANSPARENT,18,this::permission);
+            if (!paused) u.tap(tip,Color.TRANSPARENT,18,backup || limited || checking ? this::backupOptions : this::permission);
         }
 
         section(body,"学习规则");
@@ -244,11 +263,12 @@ public final class MainActivity extends Activity {
         int min = Store.minutes(this);
         value(row(b,"time","重复验证",0xfffce7e4,0xffc05847,this::chooseMinutes),min==0 ? "仅重新启动" : min<0 ? "每次切回" : min+" 分钟后",MUTED);
         if (!selected.isEmpty()) {
+            boolean pauseVideo = Store.pauseVideoEnabled(this);
             int videos=0;
-            for (String pkg:selected) if (Store.pauseVideo(this,pkg)) videos++;
+            if (pauseVideo) for (String pkg:selected) if (Store.pauseVideo(this,pkg)) videos++;
             u.line(b,65);
             value(row(b,"pause","学习时暂停视频",0xffe3f1ff,0xff3971aa,this::videoOptions),
-                    videos==0 ? "选择应用" : videos+" 个应用",GREEN);
+                    !pauseVideo ? "已关闭" : videos==0 ? "选择应用" : videos+" 个应用",pauseVideo ? GREEN : MUTED);
             u.line(b,65);
             value(row(b,"book","先学再开",MINT,GREEN,this::pinShortcut),"添加桌面入口",GREEN);
         }
@@ -316,7 +336,7 @@ public final class MainActivity extends Activity {
         new AppPicker(u,page,()->{
             if (current != Page.APPS) return;
             home();
-            if (!Store.targets(this).isEmpty() && state != GuardState.ACTIVE && state != GuardState.BACKUP && state != GuardState.WAITING) permission();
+            if (Store.enabled(this) && !Store.targets(this).isEmpty() && state != GuardState.ACTIVE && !GuardStatusService.usingBackup() && state != GuardState.WAITING) permission();
         });
     }
     private void header(LinearLayout page,String title) {
@@ -400,24 +420,23 @@ public final class MainActivity extends Activity {
     private void permission() {
         boolean connected = GateService.connected();
         boolean waiting = !connected && Boolean.TRUE.equals(GateService.authorized(this));
-        if (waiting && !Store.enabled(this)) {
-            boolean ready=Store.backup(this) && Backup.ready(this);
-            Sheet paused=new Sheet("恢复应用守护",ready ?
-                    "无障碍已经授权，系统暂未连接。点「恢复守护」后，备用守护会接替，无需重开系统开关。" :
-                    "无障碍已经授权，系统暂未连接。恢复后可以设置备用守护，或前往系统设置检查连接。");
-            paused.action("恢复守护",()->{ Store.enable(this,true); home(); },true);
-            paused.action("继续暂停",()->{},false);
+        if (!Store.enabled(this)) {
+            Sheet paused=new Sheet("应用守护已关闭","打开首页的应用守护总开关即可恢复拦截。你也可以单独管理系统的无障碍授权。");
+            paused.action("恢复应用守护",()->{Store.enable(this,true);home();},true);
+            paused.action("系统无障碍设置",this::settings,false);
+            paused.action("系统拒绝授权？",this::restrictedSettings,false);
             paused.show();
             return;
         }
         if (waiting) {
             boolean backup=GuardStatusService.usingBackup();
             Sheet waitingSheet = new Sheet(backup ? "备用守护中" : "恢复应用守护",
-                    backup ? "备用守护正在接替，系统恢复连接后会自动切回无障碍。你可以随时暂停两种守护。" :
+                    backup ? "正在使用备用检测。主服务恢复连接后自动切回。点「管理备用守护」查看检测结果。" :
                     "无障碍已授权，系统还没有连接。设置备用守护后，再次打开本应用便可接替。也可以在系统设置中关闭再开启本服务。");
             waitingSheet.action(backup ? "管理备用守护" : "设置备用守护",this::backupOptions,true);
             waitingSheet.action("暂停守护",()->{ Store.enable(this,false); home(); },false);
             waitingSheet.action("系统无障碍设置",this::settings,false);
+            waitingSheet.action("系统拒绝授权？",this::restrictedSettings,false);
             waitingSheet.show();
             return;
         }
@@ -425,6 +444,7 @@ public final class MainActivity extends Activity {
             Sheet retry = new Sheet("恢复应用守护",
                 "选中的应用和学习规则已保留。请在系统无障碍设置中检查「先学一下」的开关。服务只在本机识别前台应用，不读取屏幕内容。\n\n关闭页面时请用首页的「关闭页面，继续守护」或返回键。部分手机上划清理任务会关闭无障碍服务。");
             retry.action("前往无障碍设置",this::settings,true);
+            retry.action("系统拒绝授权？",this::restrictedSettings,false);
             retry.action("查看后台运行设置",this::backgroundHelp,false);
             retry.show();
             return;
@@ -440,8 +460,19 @@ public final class MainActivity extends Activity {
             sheet.action("系统无障碍设置",this::settings,false);
         } else {
             sheet.action("同意并前往设置",()->{Store.enable(this,true);settings();},true);
+            sheet.action("系统拒绝授权？",this::restrictedSettings,false);
             sheet.action("暂不开启",()->{},false);
         }
+        sheet.show();
+    }
+    private void restrictedSettings() {
+        Sheet sheet = new Sheet("系统拒绝授权？",
+                "安装来源未经过系统核验时，手机可能限制无障碍权限。此权限敏感，仅在确认安装包来源并信任开发者时再授权。"
+                +"\n\n打开应用信息，在右上角菜单查看是否有「允许受限制的设置」。确认后返回系统无障碍设置，打开「先学一下」。"
+                +"\n\n没有该选项时请查看系统弹窗的帮助。无需卸载、清除数据或关闭手机安全防护。也可使用「先学再开」桌面入口。");
+        sheet.action("打开应用信息",()->systemPage(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                android.net.Uri.parse("package:"+getPackageName()))),true);
+        sheet.action("系统无障碍设置",this::settings,false);
         sheet.show();
     }
     private void grantBackup(String action) {
@@ -482,6 +513,11 @@ public final class MainActivity extends Activity {
                 Store.backup(this,true);
                 home();
             },true);
+        if (enabled && ready && GuardStatusService.usingBackup()) {
+            u.add(sheet.body,u.text(GuardStatusService.backupDetail(),14,INK,true),12);
+            u.add(sheet.body,u.text("重启检测会结束本次免测。下次打开所选应用时将重新验证，学习进度和错题不变。",14,MUTED,false),6);
+            sheet.action("重启检测并结束免测",()->{ GuardStatusService.retryBackup(this); home(); },true);
+        }
         if (enabled) sheet.action("关闭备用守护",()->{Store.backup(this,false);home();},false);
         if (enabled && ready) sheet.action("管理系统权限",()->{
             systemPage(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
@@ -573,6 +609,10 @@ public final class MainActivity extends Activity {
             int value = values[i]; boolean chosen = active==value;
             LinearLayout option = u.add(sheet.body,u.pad(u.row(),16,14),6);
             u.flex(option,u.text(labels[i],16,chosen ? GREEN : INK,chosen));
+            if ("minutes".equals(key) && value==Visits.DEFAULT_RULE) {
+                u.fit(option,u.text("默认",13,chosen ? GREEN : MUTED,true));
+                u.gap(option,8);
+            }
             if (chosen) u.glyph(option,"check",GREEN,23);
             option.setSelected(chosen);option.setMinimumHeight(u.d(53));
             u.tap(option,chosen ? MINT : BG,16,()->{ Store.set(this,key,value);sheet.dialog.dismiss();home(); });
@@ -616,7 +656,15 @@ public final class MainActivity extends Activity {
                 new String[]{"1 个","3 个","5 个","10 个"},new int[]{1,3,5,10},Store.count(this));
     }
     private void videoOptions() {
-        Sheet sheet = new Sheet("学习时暂停视频","打开勾选的应用时，学习页会先切到前台。答对后点「继续使用」回到原页面，由播放器续播。支持后台播放的应用可能不会暂停。");
+        Sheet sheet = new Sheet("学习时暂停视频","学习时将勾选的应用切到后台，尝试暂停视频。通过后点「继续使用」回到原页面，是否续播由播放器决定。");
+        LinearLayout control = u.add(sheet.body,u.pad(u.row(),14,12),0);
+        u.flex(control,u.text("暂停视频总开关",16,INK,true));
+        Switch master = u.fit(control,new Switch(this));
+        master.setContentDescription("暂停视频总开关");
+        master.setChecked(Store.pauseVideoEnabled(this));
+        u.tap(control,MINT,16,master::toggle);
+        u.add(sheet.body,u.text("关闭后，不再切后台或申请音频焦点。学习和测验照常进行，以下选择会保留。",14,MUTED,false),10);
+        List<Runnable> refreshChoices = new ArrayList<>();
         for (String pkg : new TreeSet<>(Store.targets(this))) {
             String label = Store.label(this,pkg);
             LinearLayout item = u.add(sheet.body,u.pad(u.row(),14,9),8);
@@ -628,7 +676,19 @@ public final class MainActivity extends Activity {
             toggle.setChecked(Store.pauseVideo(this,pkg));
             toggle.setOnCheckedChangeListener((v,on)->Store.pauseVideo(this,pkg,on));
             u.tap(item,BG,16,toggle::toggle);
+            Runnable refresh = () -> {
+                boolean enabled = master.isChecked();
+                item.setEnabled(enabled);
+                toggle.setEnabled(enabled);
+                item.setAlpha(enabled ? 1f : .55f);
+            };
+            refreshChoices.add(refresh);
+            refresh.run();
         }
+        master.setOnCheckedChangeListener((v,on)->{
+            Store.pauseVideoEnabled(this,on);
+            for (Runnable refresh : refreshChoices) refresh.run();
+        });
         u.add(sheet.body,u.text("想避免开头的一小段声音？可用「先学再开」添加桌面入口。",14,MUTED,false),18);
         sheet.action("完成",()->{},true);
         sheet.dialog.setOnDismissListener(d->{
@@ -637,7 +697,7 @@ public final class MainActivity extends Activity {
         sheet.show();
     }
     private void pinShortcut() {
-        Sheet sheet = new Sheet("先学再开","选一个应用添加桌面快捷方式。每次点这个入口都会先测验，答对后才启动应用，避免视频提前播放。原图标仍按守护规则运行。");
+        Sheet sheet = new Sheet("先学再开","选一个应用添加桌面快捷方式。守护开启时，每次点这个入口都会先测验，答对后才启动应用。关闭守护后可直接打开应用。");
         for (String pkg : new TreeSet<>(Store.targets(this))) {
             LinearLayout item = u.add(sheet.body,u.pad(u.row(),14,10),8);
             u.add(item,u.appIcon(pkg),34,34,0,0);
@@ -650,8 +710,8 @@ public final class MainActivity extends Activity {
     }
 
     private void chooseMinutes() {
-        options("重复验证","默认通过后切后台、换应用或切小窗都不重测。识别到应用重新启动才会再考。系统未报告关闭时，可能沿用上次通过状态。","minutes",
+        options("重复验证","默认仅在识别到应用重新启动时学习。通过后切后台、换应用或切小窗都不重测。系统未报告关闭时，可能沿用上次通过状态。","minutes",
              new String[]{"仅重新启动时学习","每次切回都要学","5 分钟内免测","15 分钟内免测","30 分钟内免测","60 分钟内免测"},
-             new int[]{0,-1,5,15,30,60},Store.minutes(this));
+             new int[]{Visits.SESSION,Visits.EVERY_ENTRY,5,15,30,60},Store.minutes(this));
     }
 }

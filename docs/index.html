@@ -30,19 +30,19 @@
       <div class="pitch">
         <div class="version">
           <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M6 8 3.4 3.6a.7.7 0 0 1 1.2-.7l2.7 4.4a13 13 0 0 1 9.4 0l2.7-4.4a.7.7 0 0 1 1.2.7L18 8a11.7 11.7 0 0 1 6 9.8H0A11.7 11.7 0 0 1 6 8" /><circle cx="6.6" cy="13" r="1.2" fill="var(--paper)"/><circle cx="17.4" cy="13" r="1.2" fill="var(--paper)"/></svg>
-          Android 8.0+ <span>v1.5.2</span>
+          Android 8.0+ <span>v1.5.3</span>
         </div>
         <h1 id="headline">打开应用前，<br><em>先学一下<svg aria-hidden="true" viewBox="0 0 280 22" preserveAspectRatio="none"><path d="M3 9Q92 -3 269 5l-6 3 13 1-2 6 6 2Q159 10 0 21l5-6-5-1Z"/></svg></em>。</h1>
         <p class="lede">选几个容易刷个不停的应用。下次点开时，先练几句英语口语，或学几个单词、成语。答对小测验，再继续使用。</p>
         <div class="actions">
-          <a class="primary" href="./downloads/StepLearn-1.5.2.apk" download="StepLearn-1.5.2.apk">
+          <a class="primary" href="./downloads/StepLearn-1.5.3.apk" download="StepLearn-1.5.3.apk">
             <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2v13m-5-5 5 5 5-5M3 15v4a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-4"/></svg>
             下载安卓版
           </a>
           <a class="try" href="#practice">练一句口语 <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 5l14 14M6 19h13V6"/></svg></a>
         </div>
         <div class="alternate">
-          <a id="backup" href="https://cdn.jsdelivr.net/gh/andy7076/StepLearn@v1.5.2/docs/downloads/StepLearn-1.5.2.apk" download="StepLearn-1.5.2.apk">备用下载</a>
+          <a id="backup" href="https://cdn.jsdelivr.net/gh/andy7076/StepLearn@v1.5.3/docs/downloads/StepLearn-1.5.3.apk" download="StepLearn-1.5.3.apk">备用下载</a>
           <button type="button" id="copy" hidden>
             <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
             <span aria-live="polite">复制备用链接</span>
@@ -134,6 +134,14 @@
       <div id="faq">
         <h2>常见问题</h2>
         <details>
+          <summary>如何暂停应用守护或单独关闭视频暂停？</summary>
+          <p>首页「应用守护」旁的总开关可以暂停或恢复所有拦截，名单和进度会保留。只想关闭视频暂停，可在「学习规则 → 学习时暂停视频」中关闭「暂停视频总开关」。</p>
+        </details>
+        <details>
+          <summary>安装时提示开发者未验证，或者系统拒绝授权怎么办？</summary>
+          <p>个人试用包沿用本地证书签名。系统可能提示开发者身份未经平台认证，并限制无障碍授权。请核对下载来源，阅读<a href="https://support.google.com/android/answer/12623953?hl=zh-Hans">安卓受限制设置说明</a>，再决定是否授权。不需要卸载、清空数据或关闭手机安全防护。也可只使用「先学再开」桌面入口。</p>
+        </details>
+        <details>
           <summary>为什么需要无障碍服务？</summary>
           <p>服务通过窗口切换事件识别当前应用，在选中的应用上显示学习页。它不读取屏幕文字，也不截屏。你可以点「返回桌面」放弃这一轮，或在系统设置中随时关闭服务。</p>
           <p>从原图标进入时，学习页在应用进入前台后才会显示。按返回键或侧滑返回会回到桌面，未通过的应用不会被放行。</p>
@@ -165,7 +173,7 @@
         </details>
         <details>
           <summary>ColorOS 清理后台后，守护中断怎么办？</summary>
-          <p>重新打开「先学一下」，查看首页连接状态。若系统关闭了无障碍开关，请手动重新开启。若开关仍开着但服务未连接，已配置的「备用守护」可临时接替。看到「备用守护中」即可照常使用，无需重开开关。</p>
+          <p>若系统无障碍开关仍开着但服务未连接，已配置的「备用守护」可临时接替。首页会显示检测情况。若没弹出学习页，可打开「备用守护」，查看上次是否免测，再点「重启检测并结束免测」。</p>
           <p>建议保留常驻通知和「防误清理」。开启防误清理后，守护期间离开任一页面都不留最近任务卡。可从桌面图标或通知重新进入，应用会尽量保留练习和未保存的修改。系统强行停止仍可能中断守护。</p>
         </details>
         <details>

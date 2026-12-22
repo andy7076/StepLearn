@@ -7,6 +7,7 @@ import java.util.Set;
 final class Visits {
     static final Visits current = new Visits();
     static final int SESSION = 0, EVERY_ENTRY = -1;
+    static final int DEFAULT_RULE = SESSION;
     private final Set<String> passed = new HashSet<>();
     private String shortcut;
     private long shortcutExpiry;

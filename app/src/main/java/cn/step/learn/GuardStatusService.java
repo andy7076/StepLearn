@@ -30,6 +30,30 @@ public final class GuardStatusService extends Service {
     };
     static boolean usingBackup() { return live!=null && live.probe!=null; }
     static boolean running() { return live != null; }
+    private String lastResult;
+    static GuardState backupState() {
+        return usingBackup() ? live.probe.health() : GuardState.DETACHED;
+    }
+    static String backupDetail() {
+        if (backupState()==GuardState.LIMITED)
+            return "未收到近期切换信号。请检查使用情况访问和悬浮窗权限，也可以重新启动检测。";
+        if (backupState()!=GuardState.BACKUP) return "正在检测前台应用切换。";
+        return live.lastResult!=null ? live.lastResult :
+                "已检测到应用切换，暂未检测到守护名单中的应用。点这里可重启检测。";
+    }
+
+    static void retryBackup(Context c) {
+        if (!Backup.needed(c)) return;
+        if (live!=null) live.stopBackup();
+        Store.resetPasses(c);
+        sync(c);
+    }
+
+    private void onProbeHealth() {
+        if (live!=this || probe==null) return;
+        GateService.changed();
+        publish(false);
+    }
 
     private static boolean needed(Context c) {
         return Store.enabled(c) && Store.showStatus(c) && !Store.targets(c).isEmpty()
@@ -64,6 +88,7 @@ public final class GuardStatusService extends Service {
             Set<String> targets=Store.targets(this);
             if (probe!=null && targets.equals(watched)) {
                 session.reload();
+                probe.ensureRunning();
             } else {
                 stopBackup();
                 try {
@@ -79,11 +104,18 @@ public final class GuardStatusService extends Service {
                     session=new GateSession(visual,type,()->startActivity(
                             new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
                                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)),this::unavailable);
-                    probe=new UsageProbe(this,targets,pkg->{
+                    probe=new UsageProbe(this,targets,(pkg,launch)->{
                         if (session==null) return;
                         if (pkg!=null && !Backup.needed(this)) { sync(this); return; }
+                        if (launch) session.preview(pkg);
                         session.foreground(pkg);
-                    },this::unavailable);
+                        if (session!=null && pkg!=null) {
+                            boolean opening = session.showingLesson(() ->
+                                    lastResult = "上次已加载学习页。若没有看到，请检查悬浮窗权限。");
+                            lastResult = opening ? "已请求显示学习页，尚未确认显示。请检查悬浮窗权限。" :
+                                    "上次识别到的应用在免测中。可结束免测并重启检测。";
+                        }
+                    },this::unavailable,this::onProbeHealth);
                     getContentResolver().registerContentObserver(
                             Settings.Secure.getUriFor(Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES),false,observer);
                     observing=true;
@@ -101,7 +133,7 @@ public final class GuardStatusService extends Service {
         @Override public void run() {
             if (probe==null || live!=GuardStatusService.this) return;
             if (!Backup.needed(live)) sync(live);
-            else main.postDelayed(this,3000);
+            else { probe.ensureRunning(); main.postDelayed(this,3000); }
         }
     };
 
@@ -114,6 +146,7 @@ public final class GuardStatusService extends Service {
         if (session!=null) session.close();
         session=null;
         watched=null;
+        lastResult=null;
     }
 
     private void unavailable() {
@@ -134,10 +167,13 @@ public final class GuardStatusService extends Service {
         channel.setShowBadge(false);
         channel.setDescription("查看守护状态或暂停应用守护");
         manager.createNotificationChannel(channel);
+        String title = GateService.connected() ? "正在守护 " + count + " 个应用" :
+                backupState()==GuardState.BACKUP ? "备用守护中 · " + count + " 个应用" :
+                backupState()==GuardState.LIMITED ? "备用守护需要检查" : "正在检测备用守护";
         Notification.Builder builder = new Notification.Builder(this,CHANNEL)
                 .setSmallIcon(R.drawable.guard)
-                .setContentTitle((GateService.connected() ? "正在守护 " : "备用守护中 · ")+count+" 个应用")
-                .setContentText("打开所选应用前，先学习 "+Store.count(this)+" 个词。点此管理。")
+                .setContentTitle(title)
+                .setContentText("点此管理应用守护和学习规则。")
                 .setCategory(Notification.CATEGORY_SERVICE)
                 .setVisibility(Notification.VISIBILITY_PRIVATE)
                 .setShowWhen(false).setContentIntent(open).setOngoing(true).setOnlyAlertOnce(true)

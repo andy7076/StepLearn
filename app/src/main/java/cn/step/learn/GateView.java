@@ -38,7 +38,8 @@ final class GateView extends FrameLayout {
         u = new Ui(c);
         this.pkg = pkg;
         audio = new LessonAudio(c,this::showAudioStatus);
-        focus = pkg == null || c instanceof StudyLaunchActivity ? null : new LessonFocus(c,audio::stop);
+        focus = pkg == null || c instanceof StudyLaunchActivity || !Store.pauseVideoEnabled(c)
+                ? null : new LessonFocus(c,audio::stop);
         if (focus != null) focus.start();
         this.label = pkg == null ? (review ? "错题复习" : "自由练习") : Store.label(c,pkg);
         this.onPass = onPass;

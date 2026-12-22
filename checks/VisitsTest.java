@@ -5,6 +5,10 @@ import java.util.Set;
 public final class VisitsTest {
     public static void main(String[] args) {
         Visits visits = new Visits();
+        assert Visits.DEFAULT_RULE == Visits.SESSION && Visits.DEFAULT_RULE == 0;
+        visits.pass("default");
+        assert visits.resume("default", Visits.DEFAULT_RULE, false);
+        assert !visits.resume("default", Visits.DEFAULT_RULE, true);
         // Seeing the overlay or cancelling it is never a pass.
         assert !visits.resume("a",0,true);
         assert !visits.resume("a",0,false);

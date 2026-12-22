@@ -9,7 +9,11 @@ final class UsageTransition {
     static final class Result {
         final String target;
         final boolean reentered;
-        Result(String target, boolean reentered) {
+        final boolean launched;
+        final long lastResume;
+        Result(String target, boolean reentered, boolean launched, long lastResume) {
+            this.launched = launched;
+            this.lastResume = lastResume;
             this.target = target;
             this.reentered = reentered;
         }
@@ -20,8 +24,9 @@ final class UsageTransition {
         final boolean resumed;
         final String target;
         final int activity;
-        final boolean videoLesson;
-        Signal(long time, boolean resumed, String target, int activity, boolean videoLesson) {
+        final boolean videoLesson, launch;
+        Signal(long time, boolean resumed, String target, int activity, boolean videoLesson, boolean launch) {
+            this.launch = launch;
             this.time = time;
             this.resumed = resumed;
             this.target = target;
@@ -32,7 +37,7 @@ final class UsageTransition {
 
     private final Set<String> targets;
     private final ArrayList<Signal> batch = new ArrayList<>();
-    private long last = -1, pausedAt = -1;
+    private long last = -1, pausedAt = -1, lastResume = -1;
     private int consumedAtLast, activity;
     private String active;
 
@@ -44,16 +49,21 @@ final class UsageTransition {
         if (!resumed && target == null) return;
         // Only need to distinguish a late pause of the previous screen within a selected app.
         int screen = target == null || component == null ? 0 : component.hashCode();
-        batch.add(new Signal(time, resumed, target, screen,false));
+        // A dedicated splash Activity is evidence of a launch. MainActivity
+        // alone is ambiguous: returning from a floating window can resume it.
+        boolean launch = target != null && resumed && component != null &&
+                (component.endsWith("SplashActivity") || component.endsWith("SplashScreenActivity")
+                || component.endsWith("WelcomeActivity"));
+        batch.add(new Signal(time, resumed, target, screen,false,launch));
     }
 
     void videoLesson(long time, boolean resumed) {
-        if (time >= last) batch.add(new Signal(time,resumed,null,-1,true));
+        if (time >= last) batch.add(new Signal(time,resumed,null,-1,true,false));
     }
 
     Result finish(long now) {
         String before = active;
-        boolean left = false;
+        boolean left = false, launched = false;
         batch.sort(Comparator.comparingLong(s -> s.time));
         // Stable order within equal timestamps. A later query may append events at the same ms.
         int skip = consumedAtLast;
@@ -76,6 +86,8 @@ final class UsageTransition {
                 continue;
             }
             if (s.resumed) {
+                lastResume = s.time;
+                if (s.target == null || !s.target.equals(active)) launched = s.launch;
                 if (before != null && !before.equals(s.target)) left = true;
                 active = s.target;
                 activity = s.activity;
@@ -93,6 +105,6 @@ final class UsageTransition {
             activity = 0;
             pausedAt = -1;
         }
-        return new Result(active, left && before.equals(active));
+        return new Result(active, left && before.equals(active), launched && active != null, lastResume);
     }
 }

@@ -111,6 +111,23 @@ final class GateSession {
         show(pkg);
     }
 
+    boolean showingLesson(Runnable drawn) {
+        GateView current = gate;
+        if (current == null) return false;
+        // WindowManager.addView returns before the first layout. A pending
+        // attachment is not an exemption. Confirm visible layout separately.
+        current.addOnLayoutChangeListener(new android.view.View.OnLayoutChangeListener() {
+            @Override public void onLayoutChange(android.view.View v,int l,int t,int r,int b,
+                                                 int oldL,int oldT,int oldR,int oldB) {
+                if (gate == current && v.isShown() && r > l && b > t) {
+                    v.removeOnLayoutChangeListener(this);
+                    drawn.run();
+                }
+            }
+        });
+        return true;
+    }
+
     private void show(String pkg) {
         int token = ++generation;
         // Handle Back only in this window. Do not forward it to the guarded app.
@@ -121,7 +138,7 @@ final class GateSession {
         try {
             // Let the video pause while we inflate the lesson and load the deck.
             // The backup service needs its overlay to be visible before launch.
-            boolean pause = Store.pauseVideo(context,pkg);
+            boolean pause = Store.pauseVideoEnabled(context) && Store.pauseVideo(context,pkg);
             if (pause && windowType == WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY)
                 video = new VideoLessonActivity.Hold(context,() -> quit(token));
             gate = new GateView(context, pkg, () -> pass(token), () -> quit(token));

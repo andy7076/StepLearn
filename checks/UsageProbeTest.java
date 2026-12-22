@@ -78,6 +78,27 @@ public final class UsageProbeTest {
         expect(s,13200,null,false);
         s.videoLesson(14000,true);
         expect(s,14500,null,false);
+        // Empty probes are not evidence that a foreground app was detected.
+        UsageTransition v = new UsageTransition(new HashSet<>(Arrays.asList("a","b")));
+        assert v.finish(6000).lastResume < 0;
+        // An event delivered four seconds late can still arrive in the next window.
+        v.event(2050,true,"a","app.SplashActivity");
+        v.event(2200,false,"a","app.SplashActivity");
+        v.event(2300,true,"a","app.MainActivity");
+        UsageTransition.Result opened = v.finish(6200);
+        assert opened.launched && "a".equals(opened.target) && opened.lastResume == 2300;
+        v.event(2050,true,"a","app.SplashActivity");
+        v.event(2300,true,"a","app.MainActivity");
+        assert !v.finish(6650).launched;
+        v.event(6700,true,"home","Launcher");
+        v.event(6800,true,"a","app.MainActivity");
+        UsageTransition.Result restored = v.finish(6900);
+        assert restored.reentered && !restored.launched;
+        v.event(7000,true,"home","Launcher");
+        v.event(7200,true,"a","app.SplashScreenActivity");
+        assert v.finish(7300).launched;
+        v.event(7500,true,"b","app.MainActivity");
+        assert !v.finish(7700).launched;
         System.out.println("PASS: delayed, overlapping and out-of-order usage events, app exits and re-entry");
     }
 }

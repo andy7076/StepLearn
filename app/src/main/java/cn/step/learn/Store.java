@@ -39,6 +39,10 @@ final class Store {
 
     static Set<String> targets(Context c) { return new HashSet<>(prefs(c).getStringSet("targets", Collections.emptySet())); }
     private static final String VIDEO = "pauseVideo.";
+    static boolean pauseVideoEnabled(Context c) { return prefs(c).getBoolean("pauseVideoEnabled",true); }
+    static void pauseVideoEnabled(Context c,boolean enabled) {
+        prefs(c).edit().putBoolean("pauseVideoEnabled",enabled).apply();
+    }
     static boolean pauseVideo(Context c,String pkg) {
         SharedPreferences p = prefs(c);
         if (p.contains(VIDEO+pkg)) return p.getBoolean(VIDEO+pkg,false);
@@ -58,7 +62,7 @@ final class Store {
     static void pauseVideo(Context c,String pkg,boolean enabled) {
         prefs(c).edit().putBoolean(VIDEO+pkg,enabled).apply();
     }
-    static int minutes(Context c) { return prefs(c).getInt("minutes", 0); }
+    static int minutes(Context c) { return prefs(c).getInt("minutes", Visits.DEFAULT_RULE); }
     static int count(Context c) { return prefs(c).getInt("count", 3); }
     static int topic(Context c) { return prefs(c).getInt("topic", 0); }
     static boolean enabled(Context c) { return prefs(c).getBoolean("enabled", true); }
@@ -117,6 +121,13 @@ final class Store {
     private static void clearPasses(SharedPreferences p, SharedPreferences.Editor e, Set<String> keep) {
         for (String key : p.getAll().keySet())
             if (key.startsWith(PASS) && !keep.contains(key.substring(PASS.length()))) e.remove(key);
+    }
+    static void resetPasses(Context c) {
+        Visits.current.clear();
+        SharedPreferences p = prefs(c);
+        SharedPreferences.Editor edit = p.edit();
+        clearPasses(p,edit,Collections.emptySet());
+        edit.apply();
     }
     static void enable(Context c, boolean on) {
         SharedPreferences p = prefs(c);

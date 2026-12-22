@@ -26,6 +26,10 @@ public final class StudyLaunchActivity extends Activity {
             unavailable();
             return;
         }
+        if (!Store.enabled(this)) {
+            openTarget();
+            return;
+        }
         if (Build.VERSION.SDK_INT >= 30) getWindow().setDecorFitsSystemWindows(false);
         lesson = new GateView(this,target,this::openTarget,this::finish);
         setContentView(lesson);

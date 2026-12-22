@@ -4,6 +4,7 @@ package cn.step.learn;
 enum GuardState {
     OFF("未开启","去开启"), WAITING("正在确认","检查中"), INTERRUPTED("守护已中断","恢复守护"),
     DETACHED("守护已断开","已授权 · 未连接"), BACKUP("备用守护中","已授权 · 未连接"), UNKNOWN("连接未确认","查看状态"), PAUSED("已暂停","恢复守护"), EMPTY("待选应用","已开启"),
+    CHECKING("检测中","已授权 · 未连接"), LIMITED("待排查","已授权 · 未连接"),
     ACTIVE("守护中","已开启");
 
     final String label, action;
