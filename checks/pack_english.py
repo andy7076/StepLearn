@@ -12,6 +12,7 @@ ASSETS = ROOT / 'app/src/main/assets'
 REMOTE = ROOT / 'docs/packs'
 FILES = ('content.json', 'speech.tsv', 'speech.ogg')
 LEGACY = ('daily','travel','work','chat','help','team','feel')
+PART_SIZE = 16 * 1024 * 1024
 
 
 def decks():
@@ -29,6 +30,15 @@ def content(rows):
 
 def filename(course):
     return course['id']+'-'+course['sha256'][:16]+'.zip'
+
+
+def volumes(course):
+    """Bound each mirror request. The APK pins the digest of the complete archive."""
+    name = filename(course)
+    size = course['size']
+    for offset in range(0, size, PART_SIZE):
+        file = name if size <= PART_SIZE else name[:-4]+'-'+str(1+offset//PART_SIZE)+'.bin'
+        yield REMOTE/file, offset, min(PART_SIZE,size-offset)
 
 
 def legacy(term):
@@ -64,9 +74,12 @@ def pack(audio):
                     z.writestr(zipfile.ZipInfo(name),data,compress_type=mode)
             raw=out.getvalue()
             entry.update(size=len(raw),sha256=hashlib.sha256(raw).hexdigest())
-            dest=REMOTE/filename(entry)
-            if dest.exists() and dest.read_bytes()!=raw: raise ValueError(dest)
-            dest.write_bytes(raw)
+            if len(raw)>PART_SIZE: entry['parts']=[]
+            for dest,offset,n in volumes(entry):
+                piece=raw[offset:offset+n]
+                if 'parts' in entry: entry['parts'].append(hashlib.sha256(piece).hexdigest())
+                if dest.exists() and dest.read_bytes()!=piece: raise ValueError(dest)
+                dest.write_bytes(piece)
         catalog.append(entry)
     (ASSETS/'catalog.json').write_bytes(content(catalog))
     print('Packed',len(catalog),'courses,',sum(c['count'] for c in catalog),'entries')

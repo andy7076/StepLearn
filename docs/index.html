@@ -30,19 +30,19 @@
       <div class="pitch">
         <div class="version">
           <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M6 8 3.4 3.6a.7.7 0 0 1 1.2-.7l2.7 4.4a13 13 0 0 1 9.4 0l2.7-4.4a.7.7 0 0 1 1.2.7L18 8a11.7 11.7 0 0 1 6 9.8H0A11.7 11.7 0 0 1 6 8" /><circle cx="6.6" cy="13" r="1.2" fill="var(--paper)"/><circle cx="17.4" cy="13" r="1.2" fill="var(--paper)"/></svg>
-          Android 8.0+ <span>v1.7.0</span>
+          Android 8.0+ <span>v1.8.0</span>
         </div>
         <h1 id="headline">打开应用前，<br><em>先学一下<svg aria-hidden="true" viewBox="0 0 280 22" preserveAspectRatio="none"><path d="M3 9Q92 -3 269 5l-6 3 13 1-2 6 6 2Q159 10 0 21l5-6-5-1Z"/></svg></em>。</h1>
         <p class="lede">给常用应用添加一个带书本角标的桌面图标。点它先练一句口语、学几个英语单词，通过小测验后再打开应用。</p>
         <div class="actions">
-          <a class="primary" href="./downloads/StepLearn-1.7.0.apk" download="StepLearn-1.7.0.apk">
+          <a class="primary" href="./downloads/StepLearn-1.8.0.apk" download="StepLearn-1.8.0.apk">
             <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2v13m-5-5 5 5 5-5M3 15v4a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-4"/></svg>
             下载安卓版
           </a>
           <a class="try" href="#practice">练一句口语 <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 5l14 14M6 19h13V6"/></svg></a>
         </div>
         <div class="alternate">
-          <a id="backup" href="https://cdn.jsdelivr.net/gh/andy7076/StepLearn@v1.7.0/docs/downloads/StepLearn-1.7.0.apk" download="StepLearn-1.7.0.apk">备用下载</a>
+          <a id="backup" href="https://cdn.jsdelivr.net/gh/andy7076/StepLearn@v1.8.0/docs/downloads/StepLearn-1.8.0.apk" download="StepLearn-1.8.0.apk">备用下载</a>
           <button type="button" id="copy" hidden>
             <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
             <span aria-live="polite">复制备用链接</span>
@@ -108,7 +108,7 @@
             <button type="button" aria-pressed="false">雅思</button>
             <button type="button" aria-pressed="false">托福</button>
           </div>
-          <p class="note">安装即有 100 条核心基础。另有 24 个词包，覆盖小学到高中、大学与考试、场景词汇和口语对话。合计 2,600 条英语学习内容。</p>
+          <p class="note">安装即有 100 条核心基础。年级、考试和场景等 24 个词包按需下载。每次默认学 3 个，可自行调整。<a href="./words.html">查看 25 个词包，搜索单词和短语</a></p>
         </div>
         <div class="desk">
           <article class="lesson" aria-label="试学卡片">
@@ -145,7 +145,7 @@
         <details>
           <summary>桌面上怎样只留一个图标？</summary>
           <p>原图标由系统桌面管理，先学一下无法自动隐藏。长按原图标，选「移除」或「从桌面移除」，这样会保留原应用。请勿选择「卸载」。<a href="https://support.google.com/android/answer/9450271?hl=zh-Hans">查看 Android 说明</a></p>
-          <p>没有「移除」时，可把原图标收进文件夹。一加或其他 ColorOS 手机也可在设置中搜索「抽屉模式」，切换后再长按原图标。想恢复时，从应用抽屉拖回桌面即可。</p>
+          <p>没有「移除」时，可把原图标收进文件夹。如果桌面支持应用抽屉，也可以启用后再长按原图标。想恢复时，从文件夹或应用抽屉拖回主屏幕即可。</p>
         </details>
         <details>
           <summary>哪些方式打开应用会出题？</summary>
@@ -162,8 +162,9 @@
         </details>
         <details>
           <summary>怎么切换年级和考试词包？</summary>
-          <p>点「学习规则 → 英语词库」，按年级、考试或场景挑选，点「下载」后选「使用这个词库」。每个年级单独成包，年级为建议难度。四级、六级、考研、雅思、托福各有 120 条精选内容，不覆盖完整考纲。</p>
-          <p>从旧版升级后，日常、旅行、职场和口语词包都在「场景」里。下载后可接着原来的进度学。移除下载不会清除进度和错题。<a href="./assets/exams.png">查看词库界面</a></p>
+          <p>进入「学习规则 → 英语词库」，选择年级、考试或场景。下载后点「使用这个词库」。小学至高中按建议难度分成 12 个年级，累计 3,825 条，年级之间去重。</p>
+          <p>四级 4,794 条，六级 6,736 条，考研 5,759 条，雅思 6,052 条，托福 8,290 条。各考试词包都包含基础词，可独立学习。范围按开源词典的考试标签整理，供备考练习。</p>
+          <p>25 个词包合计 36,556 条，跨包去重后为 12,121 个单词和短语。已有旧词包时点「更新」，进度和错题都会保留。<a href="./assets/exams.png">查看词库界面</a></p>
         </details>
         <details>
           <summary>听英语发音需要装语音包吗？</summary>

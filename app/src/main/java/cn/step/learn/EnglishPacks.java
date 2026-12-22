@@ -3,6 +3,7 @@ package cn.step.learn;
 import android.content.Context;
 import android.content.res.AssetFileDescriptor;
 import android.media.MediaPlayer;
+import android.util.JsonReader;
 import org.json.*;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
@@ -18,10 +19,11 @@ final class EnglishPacks {
 
     static final class Pack {
         final String id,title,group,hint,sha;
-        final int count,size;
-        final File dir;
+        final int count,size,previousCount;
+        final String[] hashes;
+        final File dir,previousDir;
         private Lesson loaded;
-        private boolean broken;
+        private boolean broken,previousBroken;
 
         Pack(Context c,JSONObject row) throws JSONException {
             id=row.getString("id");
@@ -35,27 +37,46 @@ final class EnglishPacks {
                     (size<1 || size>PackFiles.MAX_SIZE || !sha.matches("[a-f0-9]{64}"))))
                 throw new JSONException("Invalid pack");
             dir=builtIn()?null:new File(new File(c.getFilesDir(),"english"),stem());
+            JSONArray hashesJson=row.optJSONArray("parts");
+            hashes=hashesJson==null?new String[]{sha}:new String[hashesJson.length()];
+            if (hashesJson!=null) for (int i=0;i<hashes.length;i++) hashes[i]=hashesJson.getString(i);
+            JSONObject prior=row.optJSONObject("previous");
+            previousCount=prior==null?0:prior.getInt("count");
+            if (prior!=null && (builtIn() || previousCount<=0 || previousCount>=count ||
+                    !prior.getString("sha256").matches("[a-f0-9]{64}"))) throw new JSONException("Invalid prefix");
+            previousDir=prior==null?null:new File(dir.getParentFile(),
+                    id+"-"+prior.getString("sha256").substring(0,16));
         }
         boolean builtIn() { return CORE.equals(id); }
         String stem() { return builtIn() ? id : id+"-"+sha.substring(0,16); }
         String sizeText() {
             return size<1048576 ? (size+1023)/1024+" KB" : String.format(Locale.ROOT,"%.1f MB",size/1048576.0);
         }
-        synchronized boolean present() { return builtIn() || (!broken && PackFiles.ready(dir)); }
+        synchronized boolean latest() { return builtIn() || (!broken && PackFiles.ready(dir)); }
+        synchronized boolean hasUpdate() {
+            return previousDir!=null && !latest() && !previousBroken && PackFiles.ready(previousDir);
+        }
+        synchronized boolean present() { return latest() || hasUpdate(); }
+        synchronized int localCount() { return hasUpdate()?previousCount:count; }
         synchronized boolean remove() {
             if (builtIn()) return false;
             loaded=null;
-            return PackFiles.remove(dir);
+            return (previousDir==null || PackFiles.remove(previousDir)) && PackFiles.remove(dir);
         }
         synchronized Lesson lesson(Context c) {
             if (loaded!=null) return loaded;
-            if (!present()) return null;
-            try { return loaded=new Lesson(c,this,dir); }
-            catch (IOException | RuntimeException bad) {
-                if (builtIn()) throw new IllegalStateException("Invalid core",bad);
-                broken=true;
-                return null;
+            if (latest()) {
+                try { return loaded=new Lesson(c,this,dir,count); }
+                catch (IOException | RuntimeException bad) {
+                    if (builtIn()) throw new IllegalStateException("Invalid core",bad);
+                    broken=true;
+                }
             }
+            if (hasUpdate()) {
+                try { return loaded=new Lesson(c,this,previousDir,previousCount); }
+                catch (IOException | RuntimeException bad) { previousBroken=true; }
+            }
+            return null;
         }
     }
 
@@ -107,7 +128,10 @@ final class EnglishPacks {
     static final class Lesson {
         final List<Round.Card> cards;
         final Map<String,long[]> sounds=new HashMap<>();
-        Lesson(Context c,Pack pack,File dir) throws IOException {
+        final File audioDir;
+        Lesson(Context c,Pack pack,File dir,int expected) throws IOException {
+            // Validation may read a temporary directory. Playback starts after its atomic move.
+            audioDir=expected==pack.previousCount?pack.previousDir:pack.dir;
             long size;
             if (dir==null) {
                 try (AssetFileDescriptor afd=c.getAssets().openFd("speech.ogg")) { size=afd.getLength(); }
@@ -125,24 +149,33 @@ final class EnglishPacks {
                 }
             } catch (NumberFormatException bad) { throw new IOException("Index",bad); }
             if (offset!=size) throw new IOException("Audio length");
-            List<Round.Card> items=new ArrayList<>();
+            List<Round.Card> items=new ArrayList<>(expected);
             Set<String> seen=new HashSet<>();
-            try {
-                JSONArray rows=json(c,dir,"content.json");
-                if (rows.length()!=pack.count) throw new IOException("Count");
-                for (int i=0;i<rows.length();i++) {
-                    JSONObject row=rows.getJSONObject(i);
+            // Stream the larger decks without retaining the JSON tree or the full document.
+            try (JsonReader rows=new JsonReader(reader(c,dir,"content.json"))) {
+                rows.beginArray();
+                while (rows.hasNext()) {
+                    if (Thread.currentThread().isInterrupted()) throw new InterruptedIOException();
+                    JSONObject row=new JSONObject();
+                    rows.beginObject();
+                    while (rows.hasNext()) row.put(rows.nextName(),rows.nextString());
+                    rows.endObject();
                     Round.Card card=new Round.Card(row.getString("topic"),row.getString("term"),
-                            row.getString("meaning"),row.getString("example"),row.getString("translation"),
+                            row.getString("meaning"),row.optString("example"),row.optString("translation"),
                             row.getString("pos"),row.optString("cue",row.optString("collocation")),
                             row.optString("cueZh",row.optString("gloss")),row.optString("excludeGroup"),
-                            row.getString("ipa"));
-                    if (!pack.id.equals(card.topic) || !seen.add(card.term) || card.ipa.isEmpty()
-                            || card.meaning.isEmpty() || card.termAt()<0 || !sounds.containsKey(card.term)
-                            || !sounds.containsKey(card.example) || (card.dialogue() && !sounds.containsKey(card.context)))
+                            row.getString("ipa"),row.optString("forms"));
+                    if (!pack.id.equals(card.topic) || !seen.add(card.term.toLowerCase(Locale.ROOT))
+                            || card.ipa.isEmpty() || card.term.isEmpty() || !card.english()
+                            || card.meaning.isEmpty() || !sounds.containsKey(card.term)
+                            || card.example.isEmpty()!=card.translation.isEmpty()
+                            || (!card.example.isEmpty() && (card.termAt()<0 || !sounds.containsKey(card.example)))
+                            || (card.dialogue() && (card.example.isEmpty() || !sounds.containsKey(card.context))))
                         throw new IOException("Card mismatch");
                     items.add(card);
                 }
+                rows.endArray();
+                if (items.size()!=expected) throw new IOException("Count");
             } catch (JSONException e) { throw new IOException("Invalid cards",e); }
             cards=Collections.unmodifiableList(items);
         }
@@ -158,7 +191,7 @@ final class EnglishPacks {
                 player.setDataSource(file.getFileDescriptor(),file.getStartOffset()+range[0],range[1]);
             }
         } else {
-            try (FileInputStream in=new FileInputStream(new File(pack.dir,"speech.ogg"))) {
+            try (FileInputStream in=new FileInputStream(new File(lesson.audioDir,"speech.ogg"))) {
                 player.setDataSource(in.getFD(),range[0],range[1]);
             }
         }
@@ -167,7 +200,7 @@ final class EnglishPacks {
     // One writer for all packs, even if an activity is recreated during cancellation.
     static void download(Context c,Pack pack,IntConsumer percent) throws IOException {
         synchronized (DOWNLOAD_LOCK) {
-            if (pack.present() && pack.lesson(c)!=null) return;
+            if (pack.latest() && pack.lesson(c)!=null && pack.latest()) return;
             if (pack.builtIn()) throw new IOException("Core is bundled");
             File parent=pack.dir.getParentFile();
             if (!parent.isDirectory() && !parent.mkdirs()) throw new IOException("Storage unavailable");
@@ -175,22 +208,20 @@ final class EnglishPacks {
             if (leftovers!=null) for (File item:leftovers) {
                 if (item.isDirectory()) PackFiles.remove(item); else item.delete();
             }
-            if (pack.dir.exists() && !pack.remove()) throw new IOException("Cannot replace damaged pack");
-            IOException last=null;
-            for (String source:UpdateSources.packs(pack.stem()+".zip")) {
-                if (Thread.currentThread().isInterrupted()) throw new InterruptedIOException();
-                File tmp=File.createTempFile("partial-",".zip",parent);
-                try {
-                    try (OutputStream out=new FileOutputStream(tmp)) {
-                        UpdateClient.transfer(source,out,pack.size,percent);
-                    }
-                    PackFiles.install(tmp,pack.size,pack.sha,pack.dir,dir->new Lesson(c,pack,dir));
-                    synchronized (pack) { pack.broken=false; pack.loaded=null; }
-                    return;
-                } catch (IOException e) { last=e; }
-                finally { tmp.delete(); }
-            }
-            throw new IOException("No available mirror",last);
+            if (pack.dir.exists() && !PackFiles.remove(pack.dir)) throw new IOException("Cannot replace damaged pack");
+            File tmp=File.createTempFile("partial-",".zip",parent);
+            try {
+                PackFiles.fetch(tmp,pack.stem(),pack.size,pack.hashes,UpdateSources.packs("").length,percent,
+                        (file,mirror,out,size,progress)->UpdateClient.transfer(
+                                UpdateSources.packs(file)[mirror],out,size,progress));
+                Lesson[] checked=new Lesson[1];
+                PackFiles.install(tmp,pack.size,pack.sha,pack.dir,dir->checked[0]=new Lesson(c,pack,dir,pack.count));
+                synchronized (pack) {
+                    pack.broken=false;
+                    pack.loaded=checked[0];
+                    if (pack.previousDir!=null) PackFiles.remove(pack.previousDir);
+                }
+            } finally { tmp.delete(); }
         }
     }
     private static final Object DOWNLOAD_LOCK=new Object();

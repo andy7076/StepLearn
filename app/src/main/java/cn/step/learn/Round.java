@@ -1,14 +1,17 @@
 package cn.step.learn;
 
 import java.util.*;
+import java.util.regex.Pattern;
 
 /** UI-independent rules. A wrong answer goes to the back of the queue. */
 final class Round {
     static final int MEANING = 0, CLOZE = 1, MIXED = 2;
 
     static final class Card {
+        private static final Pattern SEPARATORS=Pattern.compile("[、，；;]");
         final String topic, term, meaning, example, translation;
-        final String pos, context, contextZh, excludeGroup, ipa;
+        final String pos, context, contextZh, excludeGroup, ipa, forms;
+        private final String[] senses;
         Card(String topic, String term, String meaning, String example, String translation) {
             this(topic,term,meaning,example,translation,"","","");
         }
@@ -22,6 +25,10 @@ final class Round {
         }
         Card(String topic, String term, String meaning, String example, String translation,
              String pos, String context, String contextZh, String excludeGroup, String ipa) {
+            this(topic,term,meaning,example,translation,pos,context,contextZh,excludeGroup,ipa,"");
+        }
+        Card(String topic, String term, String meaning, String example, String translation,
+             String pos, String context, String contextZh, String excludeGroup, String ipa, String forms) {
             this.topic = topic;
             this.term = term;
             this.meaning = meaning;
@@ -32,11 +39,21 @@ final class Round {
             this.contextZh = contextZh;
             this.excludeGroup = excludeGroup;
             this.ipa = ipa;
+            this.forms = forms;
+            this.senses = SEPARATORS.split(meaning);
         }
         boolean dialogue() { return english() && ("chat".equals(topic) || "help".equals(topic)
                 || "team".equals(topic) || "feel".equals(topic)); }
         boolean english() { return !pos.isEmpty(); }
         String key() { return topic + ":" + term; }
+        boolean conflicts(Card other) {
+            if (!topic.equals(other.topic) || term.equalsIgnoreCase(other.term)
+                    || (!example.isEmpty() && example.equals(other.example))
+                    || (!excludeGroup.isEmpty() && excludeGroup.equals(other.excludeGroup))) return true;
+            for (String a:senses) for (String b:other.senses)
+                if (a.equals(b)) return true;
+            return false;
+        }
 
         // Use a complete word or phrase, even if a substring occurs earlier in the sentence.
         int termAt() {
@@ -88,7 +105,7 @@ final class Round {
         // Keep a missed item's question type stable when it returns at the end.
         boolean fill = mode==MIXED && random.nextBoolean();
         for (Card card: order) {
-            if (!card.english() || card.termAt()<0) continue;
+            if (!card.english() || (!card.example.isEmpty() && card.termAt()<0)) continue;
             if (mode==CLOZE || (mode==MIXED && fill)) blanks.add(card);
             fill=!fill;
         }
@@ -129,26 +146,18 @@ final class Round {
         phase = Phase.TEST;
         Card question = current();
         boolean fill = cloze();
-        Set<String> seen = new HashSet<>();
-        List<String> preferred = new ArrayList<>(), others = new ArrayList<>();
-        for (Card card : bank) {
-            if (!card.topic.equals(question.topic) || card.meaning.equals(question.meaning)
-                    || card.term.equalsIgnoreCase(question.term)) continue;
-            // Several new words are learned from the same bilingual example.
-            if (!question.example.isEmpty() && card.example.equals(question.example)) continue;
-            // Some natural replies could both fit this cue. Never grade one against the other.
-            if (!question.excludeGroup.isEmpty() && question.excludeGroup.equals(card.excludeGroup)) continue;
-            String option = fill ? card.term : card.meaning;
-            if (!seen.add(option)) continue;
-            // Prefer options with the same part of speech so grammar alone isn't the answer.
-            (question.pos.equals(card.pos) ? preferred : others).add(option);
+        // Draw a few random alternatives instead of shuffling thousands of definitions.
+        // A complete pass still finds all available matches for rare parts of speech.
+        List<String> set = new ArrayList<>(4);
+        for (int pass=0;pass<2 && set.size()<3 && !bank.isEmpty();pass++) {
+            int start=random.nextInt(bank.size());
+            for (int i=-32;i<bank.size() && set.size()<3;i++) {
+                Card card=bank.get(i<0?random.nextInt(bank.size()):(start+i)%bank.size());
+                if ((pass==0 && !question.pos.equals(card.pos)) || question.conflicts(card)) continue;
+                String option=fill ? card.term : card.meaning;
+                if (!set.contains(option)) set.add(option);
+            }
         }
-        Collections.shuffle(preferred,random);
-        if (preferred.size()<3) {
-            Collections.shuffle(others,random);
-            preferred.addAll(others);
-        }
-        List<String> set = new ArrayList<>(preferred.subList(0,Math.min(3,preferred.size())));
         set.add(solution());
         Collections.shuffle(set, random);
         options = Collections.unmodifiableList(set);

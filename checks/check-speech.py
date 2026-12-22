@@ -2,7 +2,8 @@
 
 import argparse
 import hashlib
-from pack_english import ASSETS, FILES, REMOTE, decks, lines, content, filename, legacy, LEGACY
+from pack_english import ASSETS, FILES, decks, lines, content, volumes, legacy, LEGACY
+import io
 import json
 import struct
 import zipfile
@@ -89,12 +90,21 @@ def main(apk):
         if key=="core":
             parts={name:(ASSETS/name).read_bytes() for name in FILES}
         else:
-            file=REMOTE/filename(item)
-            check(file.stat().st_size==item['size'] and item['size']<8*1024*1024,key+" size")
-            check(hashlib.sha256(file.read_bytes()).hexdigest()==item["sha256"], key+" checksum")
-            with zipfile.ZipFile(file) as z:
+            data=io.BytesIO()
+            check(0<item['size']<=64*1024*1024,key+" size")
+            checksums=[]
+            for file,offset,n in volumes(item):
+                check(data.tell()==offset and file.stat().st_size==n,key+" volume size")
+                piece=file.read_bytes()
+                checksums.append(hashlib.sha256(piece).hexdigest())
+                data.write(piece)
+            check(checksums==item.get('parts',[item['sha256']]),key+' volume checksum')
+            check(hashlib.sha256(data.getbuffer()).hexdigest()==item["sha256"], key+" checksum")
+            with zipfile.ZipFile(data) as z:
                 check(tuple(z.namelist())==FILES, key+" zip structure")
                 parts={name:z.read(name) for name in FILES}
+                check(len(parts['content.json'])<=4*1024*1024 and len(parts['speech.tsv'])<=1024*1024,
+                      key+" expanded size")
         check(content(rows)==parts['content.json'],key+" differs from source")
         for j,value in enumerate(verify(parts,rows)): total[j]+=value
     check(len(lookups)==1000,"legacy English coverage")

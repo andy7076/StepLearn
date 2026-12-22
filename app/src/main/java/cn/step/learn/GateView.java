@@ -195,6 +195,7 @@ final class GateView extends FrameLayout {
         String hint=Store.quizMode(getContext())!=Round.MEANING ?
                 "留意单词在句子里的用法。" : "记住每个词的含义，学完后全部答对即可通过。";
         if (item.dialogue()) hint="读一遍对话，想想你会怎么回应。";
+        if (item.example.isEmpty()) hint="听一遍发音，记住单词的拼写和含义。";
         u.add(body,u.text(hint,14,MUTED,false),14);
         LinearLayout card = u.add(body,u.pad(u.col(),18,17),16);
         card.setBackground(u.box(WHITE,26,0xffe8ece6));
@@ -214,14 +215,26 @@ final class GateView extends FrameLayout {
             u.add(phrase,u.text(item.contextZh,14,MUTED,false),4);
             if (item.dialogue()) speakButton(pair,"对方的话",item.context,36,BG);
         }
-        LinearLayout sentence = u.add(card,u.pad(u.col(),15,13),16);
-        sentence.setBackground(u.box(0xfffff6d9,18));
-        LinearLayout label=u.add(sentence,u.row(),0);
-        u.flex(label,u.text(item.dialogue()?"回应":"例句",13,0xff855412,true));
-        speakButton(label,item.dialogue()?"回应":"例句",item.example,38,0xfffff6d9);
-        u.add(sentence,example(item),3);
-        if (!item.translation.isEmpty())
+        if (!item.example.isEmpty()) {
+            LinearLayout sentence = u.add(card,u.pad(u.col(),15,13),16);
+            sentence.setBackground(u.box(0xfffff6d9,18));
+            LinearLayout label=u.add(sentence,u.row(),0);
+            u.flex(label,u.text(item.dialogue()?"回应":"例句",13,0xff855412,true));
+            speakButton(label,item.dialogue()?"回应":"例句",item.example,38,0xfffff6d9);
+            u.add(sentence,example(item),3);
             u.add(sentence,u.text(item.translation,14,MUTED,false),8).setLineSpacing(u.d(2),1);
+        } else if (!item.forms.isEmpty()) {
+            LinearLayout forms=u.add(card,u.pad(u.col(),15,12),18);
+            forms.setBackground(u.box(0xfffff6d9,18));
+            u.add(forms,u.text("常见词形",13,0xff855412,true),0);
+            for (String form:item.forms.split(" · ")) {
+                int gap=form.indexOf(' ');
+                if (gap<1) continue;
+                LinearLayout row=u.add(forms,u.row(),8);
+                u.add(row,u.text(form.substring(0,gap),14,MUTED,false),80,WRAP,0,0);
+                u.flex(row,u.text(form.substring(gap+1),16,INK,true));
+            }
+        }
         audioStatus = u.add(footer,u.pad(u.center(u.text("",14,GREEN,true)),0,6),0);
         audioStatus.setAccessibilityLiveRegion(ACCESSIBILITY_LIVE_REGION_POLITE);
         audioStatus.setVisibility(GONE);
@@ -240,7 +253,14 @@ final class GateView extends FrameLayout {
         String solution=round.solution();
         LinearLayout question=u.add(body,u.pad(u.col(),15,14),16);
         question.setBackground(u.box(SUN,23));
-        if (cloze) {
+        if (cloze && item.example.isEmpty()) {
+            u.add(question,u.center(u.text("选择对应的英文  ·  "+item.pos,14,0xff5b4e29,true)),0);
+            u.add(question,u.center(u.text(item.meaning,23,INK,true)),10);
+            if (answered) {
+                u.add(question,u.center(u.text(item.term,21,GREEN,true)),9);
+                pronunciation(question,item);
+            }
+        } else if (cloze) {
             String clue = item.dialogue() ? "补全回应  ·  "+item.meaning :
                     "补全例句  ·  "+item.pos+"  "+item.meaning;
             u.add(question,u.center(u.text(clue,14,0xff5b4e29,true)),0);
@@ -258,7 +278,8 @@ final class GateView extends FrameLayout {
             pronunciation(question,item);
             if (item.dialogue())
                 u.add(question,u.center(u.text(item.context,14,0xff5b4e29,false)),3);
-            u.add(question,u.center(u.text(item.example,15,0xff5b4e29,false)),4).setLineSpacing(u.d(2),1);
+            if (!item.example.isEmpty())
+                u.add(question,u.center(u.text(item.example,15,0xff5b4e29,false)),4).setLineSpacing(u.d(2),1);
         }
         u.gap(body,6);
         int i=0;

@@ -12,7 +12,7 @@ import cn.step.learn.Round.Card;
 final class Store {
     // The previous numeric choices are only used to suggest a pack on upgrade.
     private static final String[] LEGACY={"daily","travel","work",null,"chat","help","team","feel"};
-    static final String[] MODES={"看词选义","例句填空","混合练习"};
+    static final String[] MODES={"看词选义","选词练习","混合练习"};
     static int quizMode(Context c) { return prefs(c).getInt("quizMode",Round.MIXED); }
     static int position(Context c,String topic) {
         SharedPreferences p = prefs(c);
@@ -26,7 +26,14 @@ final class Store {
             }
             e.putBoolean("expanded15",true).apply();
         }
-        return p.getInt("at_"+topic,0);
+        int position=p.getInt("at_"+topic,0);
+        Pack pack=EnglishPacks.get(c,topic);
+        String flag="expanded18_"+topic;
+        if (pack.previousCount>0 && pack.latest() && !p.getBoolean(flag,false)) {
+            position=PackFiles.expandedPosition(position,pack.previousCount);
+            p.edit().putInt("at_"+topic,position).putBoolean(flag,true).apply();
+        }
+        return position;
     }
     private static SharedPreferences prefs(Context c) {
         return c.getSharedPreferences("study", Context.MODE_PRIVATE);
@@ -179,7 +186,7 @@ final class Store {
                 lesson=active.lesson(c);
             }
             all=lesson.cards;
-            pool.addAll(all);
+            pool=all;
             pos=position(c,active.id);
         }
         int n=Math.min(count(c),pool.size());

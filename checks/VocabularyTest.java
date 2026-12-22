@@ -17,9 +17,13 @@ public final class VocabularyTest {
         Card c = new Card(f[0], f[1], f[2], f[3], f[4], f[5], f[6], f[7], f[8], f[9]);
         assert c.english() == !c.ipa.isBlank() : c.term;
         assert c.dialogue() == Set.of("chat", "help", "team", "feel").contains(c.topic) : c.term;
-        assert c.english() && !c.ipa.isBlank() && !c.translation.isBlank() : c.term;
+        assert c.english() && !c.ipa.isBlank() && c.example.isEmpty()==c.translation.isEmpty() : c.term;
         assert c.context.isEmpty()==c.contextZh.isEmpty();
         if (c.dialogue()) assert !c.context.isEmpty();
+        if (c.example.isEmpty()) {
+            assert !c.dialogue() && c.blank().isEmpty() && c.termAt()==-1 : c.term;
+            return c;
+        }
         Pattern term = Pattern.compile("(?iu)(?<!\\p{L})" + Pattern.quote(c.term) + "(?!\\p{L})");
         Matcher match = term.matcher(c.example);
         assert match.find() && c.termAt() == match.start() : c.term;
@@ -41,7 +45,8 @@ public final class VocabularyTest {
         Set<String> allowed = new HashSet<>(), preferred = new HashSet<>();
         for (Card other : bank) {
             if (other == c || !other.topic.equals(c.topic)) continue;
-            if (other.example.equals(c.example)) continue;
+            if (!c.example.isEmpty() && other.example.equals(c.example)) continue;
+            if (c.conflicts(other)) continue;
             if (!c.excludeGroup.isEmpty() && c.excludeGroup.equals(other.excludeGroup)) continue;
             String option = cloze ? other.term : other.meaning;
             allowed.add(option);
@@ -114,9 +119,28 @@ public final class VocabularyTest {
 
     public static void main(String[] args) throws IOException {
         List<Card> bank = Files.readAllLines(Path.of(args[0])).stream().map(VocabularyTest::read).toList();
-        assert bank.size() == 2600;
+        assert bank.size() == 36556;
         checkExclusions(bank);
-        for (int mode : List.of(Round.MEANING, Round.CLOZE, Round.MIXED)) review(bank, mode);
+        // Exercise every card across topics without building a set of 8,000 valid
+        // distractors on every attempt. Retain enough same-topic alternatives.
+        Map<String,List<Card>> topics=new LinkedHashMap<>();
+        for (Card card:bank) topics.computeIfAbsent(card.topic,t->new ArrayList<>()).add(card);
+        for (int mode : List.of(Round.MEANING, Round.CLOZE, Round.MIXED)) {
+            List<Card> combined=new ArrayList<>();
+            for (List<Card> rows:topics.values()) {
+                int groups=Math.max(1,rows.size()/120);
+                for (int i=0;i<groups;i++) {
+                    List<Card> batch=rows.subList(i*rows.size()/groups,(i+1)*rows.size()/groups);
+                    if (i==0) combined.addAll(batch);
+                    else review(batch,mode);
+                }
+            }
+            review(combined,mode);
+        }
+        Card a=new Card("cet4","able","能够、能干的","","","adj.","","");
+        Card b=new Card("cet4","capable","有能力的、能干的","","","adj.","","");
+        assert a.conflicts(b) && b.conflicts(a);
+        assert !a.conflicts(new Card("cet4","fast","快的","","","adj.","",""));
         System.out.printf("PASS: 3 quiz modes, %d first attempts and %d retries%n", bank.size()*3, bank.size()*3);
     }
 }
