@@ -162,6 +162,15 @@ final class Store {
     static synchronized List<Card> cards(Context c) {
         if (bank != null) return bank;
         List<Card> all = new ArrayList<>();
+        Map<String,String> ipa = new HashMap<>();
+        try (BufferedReader in = new BufferedReader(new InputStreamReader(
+                c.getAssets().open("pronunciation.tsv"), StandardCharsets.UTF_8))) {
+            String line;
+            while ((line = in.readLine()) != null) {
+                int tab = line.indexOf('\t');
+                if (tab > 0) ipa.put(line.substring(0,tab),line.substring(tab+1));
+            }
+        } catch (IOException unavailable) { /* A missing annotation must never prevent a lesson. */ }
         try (BufferedReader in = new BufferedReader(new InputStreamReader(
                 c.getAssets().open("content.json"), StandardCharsets.UTF_8))) {
             StringBuilder json = new StringBuilder();
@@ -173,7 +182,8 @@ final class Store {
                 all.add(new Card(row.getString("topic"), row.getString("term"),
                     row.getString("meaning"), row.getString("example"), row.getString("translation"),
                     row.optString("pos"),row.optString("cue",row.optString("collocation")),
-                    row.optString("cueZh",row.optString("gloss")),row.optString("excludeGroup")));
+                    row.optString("cueZh",row.optString("gloss")),row.optString("excludeGroup"),
+                    ipa.getOrDefault(row.getString("term"),"")));
             }
         } catch (IOException | JSONException error) { throw new IllegalStateException("题库损坏", error); }
         return bank = Collections.unmodifiableList(all);

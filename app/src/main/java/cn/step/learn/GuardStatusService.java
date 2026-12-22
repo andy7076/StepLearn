@@ -101,9 +101,8 @@ public final class GuardStatusService extends Service {
                         if (display==null) throw new IllegalStateException("Display unavailable");
                         visual=createDisplayContext(display).createWindowContext(type,null);
                     }
-                    session=new GateSession(visual,type,()->startActivity(
-                            new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
-                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)),this::unavailable);
+                    session=new GateSession(visual,type,null,this::unavailable,
+                            since -> { if (probe != null) probe.returnedHome(since); });
                     probe=new UsageProbe(this,targets,(pkg,launch)->{
                         if (session==null) return;
                         if (pkg!=null && !Backup.needed(this)) { sync(this); return; }

@@ -11,7 +11,36 @@ public final class UsageProbeTest {
         assert result.reentered == reentered : "wrong session at " + now;
     }
 
+    private static void cancelVideoLesson() {
+        UsageTransition state = new UsageTransition(java.util.Set.of("player"));
+        state.event(100, true, "player", "Video");
+        expect(state, 150, "player", false);
+        state.event(180, false, "player", "Video");
+        state.videoLesson(200, true);
+        expect(state, 600, "player", false);
+
+        // Some launchers omit HOME. Replaying the pause must not extend the grace period.
+        state.videoLesson(1000, false);
+        expect(state, 1050, "player", false);
+        state.videoLesson(1000, false);
+        expect(state, 1500, null, false);
+        state.event(1700, true, "player", "Video");
+        expect(state, 1950, "player", false);
+
+        // A quick cancel and relaunch between two polls must trigger exactly one re-entry.
+        state.event(1980, false, "player", "Video");
+        state.videoLesson(2000, true);
+        expect(state, 2400, "player", false);
+        for (int poll = 0; poll < 2; poll++) {
+            state.videoLesson(2500, false);
+            state.event(2530, true, "home", "Launcher");
+            state.event(2650, true, "player", "Video");
+            expect(state, 2850 + 450 * poll, "player", poll == 0);
+        }
+    }
+
     public static void main(String[] args) {
+        cancelVideoLesson();
         UsageTransition s = new UsageTransition(new HashSet<>(Arrays.asList("a","b")));
         s.event(2, true, "other", "X");
         expect(s, 50, null, false);

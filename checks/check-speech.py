@@ -77,7 +77,7 @@ def main(apk):
         with zipfile.ZipFile(apk) as z:
             check(z.getinfo("assets/speech.ogg").compress_type == zipfile.ZIP_STORED,
                   "APK must store speech.ogg uncompressed for AssetManager.openFd")
-            for name in ("speech.ogg", "speech.tsv", "content.json"):
+            for name in ("speech.ogg", "speech.tsv", "content.json", "pronunciation.tsv", "CMUdict-LICENSE.txt"):
                 check(z.read("assets/" + name) == (ASSETS / name).read_bytes(), f"APK mismatch: {name}")
     print(f"PASS: {len(positions)} speech buttons, {len(rows)} clips, {seconds:.1f}s of Opus audio")
 

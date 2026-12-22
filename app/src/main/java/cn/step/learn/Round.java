@@ -8,7 +8,7 @@ final class Round {
 
     static final class Card {
         final String topic, term, meaning, example, translation;
-        final String pos, context, contextZh, excludeGroup;
+        final String pos, context, contextZh, excludeGroup, ipa;
         Card(String topic, String term, String meaning, String example, String translation) {
             this(topic,term,meaning,example,translation,"","","");
         }
@@ -18,6 +18,10 @@ final class Round {
         }
         Card(String topic, String term, String meaning, String example, String translation,
              String pos, String context, String contextZh, String excludeGroup) {
+            this(topic,term,meaning,example,translation,pos,context,contextZh,excludeGroup,"");
+        }
+        Card(String topic, String term, String meaning, String example, String translation,
+             String pos, String context, String contextZh, String excludeGroup, String ipa) {
             this.topic = topic;
             this.term = term;
             this.meaning = meaning;
@@ -27,6 +31,7 @@ final class Round {
             this.context = context;
             this.contextZh = contextZh;
             this.excludeGroup = excludeGroup;
+            this.ipa = ipa;
         }
         boolean dialogue() { return english() && ("chat".equals(topic) || "help".equals(topic)
                 || "team".equals(topic) || "feel".equals(topic)); }

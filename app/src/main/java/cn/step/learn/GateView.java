@@ -25,6 +25,7 @@ final class GateView extends FrameLayout {
     private final LessonAudio audio;
     private final LessonFocus focus;
     private TextView audioStatus;
+    private TextView exitStatus;
     private Runnable unregisterBack;
     private boolean closed;
     private int version;
@@ -67,6 +68,7 @@ final class GateView extends FrameLayout {
     }
     @Override protected void onAttachedToWindow() {
         super.onAttachedToWindow();
+        hideStatusBar(this);
         if (pkg != null && Build.VERSION.SDK_INT >= 33) {
             android.window.OnBackInvokedDispatcher dispatcher = findOnBackInvokedDispatcher();
             if (dispatcher != null) {
@@ -76,6 +78,25 @@ final class GateView extends FrameLayout {
                 unregisterBack = () -> dispatcher.unregisterOnBackInvokedCallback(back);
             }
         }
+    }
+
+    // Immersive only for the lesson. Keep navigation, transient bars and system
+    // gestures available. Never alter another app's window or system policy.
+    static void hideStatusBar(View view) {
+        if (Build.VERSION.SDK_INT >= 30) {
+            WindowInsetsController bars = view.getWindowInsetsController();
+            if (bars != null) {
+                bars.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                bars.hide(WindowInsets.Type.statusBars());
+            }
+        } else {
+            view.setSystemUiVisibility(view.getSystemUiVisibility() | SYSTEM_UI_FLAG_FULLSCREEN
+                    | SYSTEM_UI_FLAG_IMMERSIVE_STICKY | SYSTEM_UI_FLAG_LAYOUT_STABLE);
+        }
+    }
+
+    void exitFailed() {
+        if (!closed && exitStatus != null) exitStatus.setVisibility(VISIBLE);
     }
 
     @Override protected void onDetachedFromWindow() {
@@ -137,7 +158,12 @@ final class GateView extends FrameLayout {
         u.gap(header,8);
         if (round.phase()!=COMPLETE) {
             TextView close = u.fit(header,u.pad(u.center(u.text(pkg==null?"退出练习":getContext() instanceof StudyLaunchActivity?"取消打开":"返回桌面",14,MUTED,true)),13,11));
+            close.setMinHeight(u.d(48));
             u.tap(close,WHITE,24,this::exit);
+        }
+        if (pkg != null && !(getContext() instanceof StudyLaunchActivity)) {
+            exitStatus = u.add(page,u.center(u.text("未能切到桌面，请使用系统主页键或上滑回桌面。",14,RED,false)),0);
+            exitStatus.setVisibility(GONE);
         }
         LinearLayout body = u.scroll(page);
         LinearLayout footer = u.footer(page);
@@ -172,6 +198,13 @@ final class GateView extends FrameLayout {
         play.setContentDescription("朗读"+what);
         u.tap(play,color,13,action(() -> audio.play(text)));
     }
+    private void pronunciation(LinearLayout parent, Round.Card item) {
+        if (item.ipa.isEmpty()) return;
+        TextView ipa = u.center(u.text("美式  /"+item.ipa+"/",16,MUTED,false));
+        ipa.setIncludeFontPadding(true);
+        ipa.setBreakStrategy(android.text.Layout.BREAK_STRATEGY_BALANCED);
+        u.add(parent,ipa,2);
+    }
     private TextView example(Round.Card item) {
         TextView t=u.text(item.example,17,INK,false);
         int start=item.termAt();
@@ -201,6 +234,7 @@ final class GateView extends FrameLayout {
         u.flex(top,new Space(getContext()));
         if (english) speakButton(top,item.dialogue()?"短语":"单词",item.term,44,BG);
         u.add(card,word(item.term,42),MATCH,item.term.length()>17?76:60,0,english?8:25);
+        pronunciation(card,item);
         u.add(card,u.center(u.text((english && !item.dialogue()?item.pos+"  ":"")+item.meaning,20,GREEN,true)),5);
         if (english) {
             LinearLayout pair=u.add(card,u.pad(u.row(),5,0),19);
@@ -245,12 +279,16 @@ final class GateView extends FrameLayout {
             u.add(question,u.center(u.text(clue,14,0xff5b4e29,true)),0);
             if (item.dialogue())
                 u.add(question,u.center(u.text(item.context,15,0xff5b4e29,false)),8);
-            if (answered) u.add(question,u.center(example(item)),9);
+            if (answered) {
+                u.add(question,u.center(example(item)),9);
+                pronunciation(question,item);
+            }
             else u.add(question,u.center(u.text(item.blank(),19,INK,true)),9).setLineSpacing(u.d(3),1);
             u.add(question,u.center(u.text(item.translation,14,0xff5b4e29,false)),8);
         } else {
             u.add(question,u.center(u.text("选择正确的含义"+(item.english()?"  ·  "+item.pos:""),14,0xff5b4e29,true)),0);
             u.add(question,word(item.term,35),MATCH,item.term.length()>17?68:51,0,3);
+            pronunciation(question,item);
             if (item.dialogue())
                 u.add(question,u.center(u.text(item.context,14,0xff5b4e29,false)),3);
             if (item.english())

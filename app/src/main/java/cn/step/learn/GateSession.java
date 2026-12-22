@@ -1,13 +1,14 @@
 package cn.step.learn;
 
 import android.app.KeyguardManager;
-import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.BroadcastReceiver;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.graphics.PixelFormat;
 import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.PowerManager;
 import android.os.SystemClock;
 import android.util.Log;
@@ -17,12 +18,15 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.LongConsumer;
 
 /** Main-thread session shared by the two mutually exclusive foreground detectors. */
 final class GateSession {
     private final Context context;
     private final int windowType;
-    private final Runnable goHome, failed;
+    private final Runnable globalHome, failed;
+    private final LongConsumer homeConfirmed;
+    private final Handler main = new Handler(Looper.getMainLooper());
     private final WindowManager windows;
     private final KeyguardManager keyguard;
     private final PowerManager power;
@@ -35,6 +39,8 @@ final class GateSession {
     private GateView gate;
     private GateBackdrop backdrop;
     private VideoLessonActivity.Hold video;
+    private boolean overlay, returning;
+    private long returnTime;
     private int generation;
     private final Visits visits = Visits.current;
     private String starting;
@@ -48,10 +54,11 @@ final class GateSession {
         }
     };
 
-    GateSession(Context context, int windowType, Runnable goHome, Runnable failed) {
+    GateSession(Context context, int windowType, Runnable globalHome, Runnable failed, LongConsumer homeConfirmed) {
         this.context = context;
         this.windowType = windowType;
-        this.goHome = goHome;
+        this.globalHome = globalHome;
+        this.homeConfirmed = homeConfirmed;
         this.failed = failed;
         windows = context.getSystemService(WindowManager.class);
         keyguard = context.getSystemService(KeyguardManager.class);
@@ -95,7 +102,12 @@ final class GateSession {
             return;
         }
         // Repeated events (or polls) and in-app navigation never restart a lesson.
-        if (pkg.equals(active)) return;
+        if (pkg.equals(active)) {
+            if (gate == null) return;
+            // The target can come back via Recents before the lesson's onStop.
+            // It has not passed. Never treat that transition as an exemption.
+            if (overlay || video == null || !video.paused()) return;
+        }
         boolean launch = pkg.equals(starting) && SystemClock.elapsedRealtime()-startingAt < 2500;
         leave();
         if (!targets.contains(pkg) || !Store.allowed(context, pkg)) return;
@@ -130,17 +142,34 @@ final class GateSession {
 
     private void show(String pkg) {
         int token = ++generation;
+        video = new VideoLessonActivity.Hold(() -> quit(token), () -> stopped(token), screen -> {
+            if (token != generation || gate == null) { screen.finish(); return; }
+            if (overlay) screen.behindOverlay();
+            else screen.setContentView(gate);
+        });
+        boolean backup = windowType == WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY;
+        // The primary path draws one window. Start pausing before inflating the
+        // deck, and only attach an overlay if Android denies or stalls the start.
+        boolean requested = !backup && video.start(context);
+        gate = new GateView(context, pkg, () -> pass(token), () -> quit(token));
+        if (requested) {
+            main.postDelayed(() -> {
+                if (generation == token && gate != null && gate.getParent() == null) showOverlay();
+            }, 100);
+        } else {
+            showOverlay();
+            if (backup && video != null) video.start(context);
+        }
+    }
+
+    private void showOverlay() {
+        overlay = true;
         // Handle Back only in this window. Do not forward it to the guarded app.
         WindowManager.LayoutParams params = new WindowManager.LayoutParams(
                 WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT,
                 windowType, WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM
                         | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL, PixelFormat.OPAQUE);
         try {
-            // Let the video pause while we inflate the lesson and load the deck.
-            // The backup service needs its overlay to be visible before launch.
-            if (windowType == WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY)
-                video = new VideoLessonActivity.Hold(context,() -> quit(token));
-            gate = new GateView(context, pkg, () -> pass(token), () -> quit(token));
             gate.setClickable(true);
             if (windowType == WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
                     && Build.VERSION.SDK_INT >= 30) {
@@ -153,8 +182,6 @@ final class GateSession {
                 backdrop = new GateBackdrop(gate,windowType);
             }
             windows.addView(gate, params);
-            if (video == null)
-                video = new VideoLessonActivity.Hold(context,() -> quit(token));
         } catch (WindowManager.BadTokenException | WindowManager.InvalidDisplayException
                  | SecurityException ex) {
             Log.w("GateSession", "Overlay unavailable", ex);
@@ -164,8 +191,11 @@ final class GateSession {
     }
 
     private void pass(int token) {
-        if (generation != token || gate == null) return;
+        if (generation != token || gate == null || returning) return;
         remember();
+        // active stays set until a real app switch. Unlike a pinned shortcut,
+        // Continue must not exempt another visit if a detector coalesces events.
+        if (video != null) video.resumeTarget(active);
         hide();
     }
 
@@ -180,15 +210,62 @@ final class GateSession {
     }
 
     private void quit(int token) {
-        if (generation != token || gate == null) return;
-        // Do not give a pass to a user who chose to leave the application.
-        try {
-            goHome.run();
-        } catch (ActivityNotFoundException | IllegalStateException | SecurityException ex) {
-            Log.w("GateSession", "Could not return home", ex);
-            return;
+        if (generation != token || gate == null || returning) return;
+        returning = true;
+        returnTime = System.currentTimeMillis();
+        // A visible Activity can open Home even when the OEM blocks service
+        // launches. Some devices silently ignore one of the two Home routes.
+        if (video != null && video.home()) {
+            main.postDelayed(() -> {
+                if (returning && token == generation) otherHome();
+            }, 550);
+        } else {
+            otherHome();
+            if (globalHome != null) main.postDelayed(() -> {
+                if (returning && token == generation) launchHome();
+            },550);
         }
-        // Never uncover the app on a timer. Wait for the actual foreground change.
+        // Never remove the gate on a timeout. Keep a visible way to retry.
+        main.postDelayed(() -> {
+            if (returning && token == generation && gate != null) {
+                returning = false;
+                gate.exitFailed();
+            }
+        }, 1600);
+    }
+
+    private void otherHome() {
+        if (globalHome != null) {
+            try { globalHome.run(); return; }
+            catch (RuntimeException rejected) { Log.w("GateSession","Home action unavailable",rejected); }
+        }
+        launchHome();
+    }
+
+    private void launchHome() {
+        try {
+            context.startActivity(VideoLessonActivity.homeIntent());
+        } catch (RuntimeException ex) {
+            Log.w("GateSession", "Could not return home", ex);
+        }
+    }
+
+    // ColorOS can omit or coalesce the launcher event. The foreground
+    // lesson's own stop is an independent confirmation, never a pass.
+    private void stopped(int token) {
+        if (generation != token || gate == null) return;
+        if (returning) {
+            long since = returnTime;
+            leave();
+            if (homeConfirmed != null) homeConfirmed.accept(since);
+        } else if (!overlay) leave();
+    }
+
+    boolean returningHome(String pkg) {
+        if (!returning) return false;
+        android.content.pm.ResolveInfo home = context.getPackageManager().resolveActivity(
+                VideoLessonActivity.homeIntent(),android.content.pm.PackageManager.MATCH_DEFAULT_ONLY);
+        return home != null && home.activityInfo != null && pkg.equals(home.activityInfo.packageName);
     }
 
     void leave() {
@@ -198,6 +275,8 @@ final class GateSession {
     }
 
     private void hide() {
+        returning = false;
+        main.removeCallbacksAndMessages(null);
         if (video != null) video.close();
         video = null;
         if (gate == null) return;
@@ -207,6 +286,7 @@ final class GateSession {
         if (backdrop != null) backdrop.remove();
         backdrop = null;
         old.dispose(active == null);
-        if (old.getParent() != null) windows.removeViewImmediate(old);
+        if (overlay && old.getParent() != null) windows.removeViewImmediate(old);
+        overlay = false;
     }
 }

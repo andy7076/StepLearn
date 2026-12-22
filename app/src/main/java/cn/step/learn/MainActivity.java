@@ -20,6 +20,7 @@ public final class MainActivity extends Activity {
     private GateView practice;
     private UpdateManager updates;
     private Page current;
+    private int homeScrollY;
     private GuardState state;
     private boolean watchingSettings;
     private boolean hadSystemStop;
@@ -33,6 +34,7 @@ public final class MainActivity extends Activity {
 
     @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        if (savedInstanceState != null) homeScrollY = savedInstanceState.getInt("homeScrollY");
         if (Build.VERSION.SDK_INT >= 30 && !Store.everConnected(this)) {
             try {
                 for (android.app.ApplicationExitInfo previous :
@@ -59,6 +61,10 @@ public final class MainActivity extends Activity {
         if (Build.VERSION.SDK_INT >= 33)
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(0, this::handleBack);
         home();
+    }
+    @Override protected void onSaveInstanceState(Bundle state) {
+        state.putInt("homeScrollY", homeScrollY);
+        super.onSaveInstanceState(state);
     }
     @Override public void onBackPressed() { handleBack(); }
     private void handleBack() {
@@ -153,7 +159,17 @@ public final class MainActivity extends Activity {
     }
 
     private LinearLayout page(Page which) {
-        if (practice != null) { practice.dispose(); practice = null; }
+        if (practice != null) {
+            practice.dispose();
+            practice = null;
+            if (Build.VERSION.SDK_INT >= 30) {
+                WindowInsetsController bars = root.getWindowInsetsController();
+                if (bars != null) {
+                    bars.show(WindowInsets.Type.statusBars());
+                    bars.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_DEFAULT);
+                }
+            }
+        }
         current = which;
         if (which != Page.HOME) applyRecentTaskChoice();
         return u.mount(root);
@@ -163,6 +179,7 @@ public final class MainActivity extends Activity {
                 .hideSoftInputFromWindow(root.getWindowToken(),0);
         LinearLayout page = page(Page.HOME);
         LinearLayout body = u.scroll(page);
+        preserveHomePosition((ScrollView) body.getParent());
         LinearLayout top = u.add(body,u.row(),MATCH,54,0,10);
         u.flex(top,u.text("先学一下",25,INK,true));
         LinearLayout notes = u.fit(top,u.pad(u.row(),13,10));
@@ -262,7 +279,7 @@ public final class MainActivity extends Activity {
             u.line(b,65);
         }
         int min = Store.minutes(this);
-        value(row(b,"time","重复验证",0xfffce7e4,0xffc05847,this::chooseMinutes),min==0 ? "仅重新启动" : min<0 ? "每次切回" : min+" 分钟后",MUTED);
+        value(row(b,"time","学习频率",0xfffce7e4,0xffc05847,this::chooseMinutes),min==0 ? "仅重新启动" : min<0 ? "每次切回" : min+" 分钟后",MUTED);
         if (!selected.isEmpty()) {
             u.line(b,65);
             value(row(b,"book","先学再开",MINT,GREEN,this::pinShortcut),"添加桌面入口",GREEN);
@@ -283,6 +300,23 @@ public final class MainActivity extends Activity {
             u.gap(actions,10);
             u.flex(actions,u.button("关闭页面，继续守护",this::closePage));
         } else u.add(bottom,u.button("开始练习",()->practice(false)),0);
+    }
+
+    private void preserveHomePosition(ScrollView scroll) {
+        // Several state changes can rebuild Home before the next frame. Only a
+        // laid-out Home can replace the saved offset, never an interim empty view.
+        scroll.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
+            @Override public void onLayoutChange(View v, int l, int t, int r, int b,
+                                                   int oldL, int oldT, int oldR, int oldB) {
+                scroll.removeOnLayoutChangeListener(this);
+                // Restore before drawing. ScrollView clamps when a setting hides rows.
+                scroll.scrollTo(0, homeScrollY);
+                homeScrollY = scroll.getScrollY();
+                scroll.setOnScrollChangeListener((view,x,y,oldX,oldY) -> {
+                    if (view.isAttachedToWindow() && current == Page.HOME) homeScrollY = y;
+                });
+            }
+        });
     }
 
     private void hero(LinearLayout body) {
@@ -362,6 +396,7 @@ public final class MainActivity extends Activity {
                 u.flex(row,u.text(item.term,item.term.length()>17 ? 17:20,INK,true));
                 u.gap(row,8);
                 u.fit(row,u.chip(Store.topicName(item.topic),GREEN,MINT));
+                if (!item.ipa.isEmpty()) u.add(entry,u.text("美式  /"+item.ipa+"/",15,MUTED,false),6);
                 u.add(entry,u.text(item.meaning,15,MUTED,false),6);
             }
             u.add(u.footer(page),u.button("复习 "+n+" 个错题",()->practice(true)),0);
@@ -664,7 +699,7 @@ public final class MainActivity extends Activity {
     }
 
     private void chooseMinutes() {
-        options("重复验证","默认仅在识别到应用重新启动时学习。通过后切后台、换应用或切小窗都不重测。系统未报告关闭时，可能沿用上次通过状态。","minutes",
+        options("学习频率","默认仅在识别到应用重新启动时学习。通过后切后台、换应用或切小窗都不重测。系统未报告关闭时，可能沿用上次通过状态。","minutes",
              new String[]{"仅重新启动时学习","每次切回都要学","5 分钟内免测","15 分钟内免测","30 分钟内免测","60 分钟内免测"},
              new int[]{Visits.SESSION,Visits.EVERY_ENTRY,5,15,30,60},Store.minutes(this));
     }

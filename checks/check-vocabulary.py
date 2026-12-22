@@ -69,6 +69,17 @@ def validate(card, index):
 
 def main(output):
     cards = json.loads(ASSET.read_text(encoding="utf-8"))
+    rows = (ASSET.parent / "pronunciation.tsv").read_text(encoding="utf-8").splitlines()
+    ipa = dict(row.split("\t") for row in rows)
+    english = {c["term"] for c in cards if c.get("pos")}
+    check(len(rows) == 1000 and set(ipa) == english, "one pronunciation per English entry")
+    for term, reading in ipa.items():
+        check(re.fullmatch(r"[a-zæɑɔəɚɛɝɡɪŋʃʊʌʒðθˈˌ ]+", reading) and
+              reading == " ".join(reading.split()) and len(term.split()) == len(reading.split()),
+              f"unexpected IPA for {term}: {reading}")
+    for term, reading in {"receipt":"rɪˈsit","charger":"ˈtʃɑrdʒɚ","change":"tʃeɪndʒ",
+                          "wind down":"waɪnd daʊn","resume":"ˈrɛzəˌmeɪ","buffet":"bəˈfeɪ"}.items():
+        check(ipa.get(term) == reading, f"review the reading for {term}")
     check(isinstance(cards, list), "expected a list")
     topics = defaultdict(list)
     terms, meanings = set(), set()
@@ -83,7 +94,8 @@ def main(output):
         topics[topic].append(term)
         lines.append("\t".join((topic, term, meaning, card["example"], card["translation"],
                                 card.get("pos", ""), card.get("cue", card.get("collocation", "")),
-                                card.get("cueZh", card.get("gloss", "")), card.get("excludeGroup", ""))))
+                                card.get("cueZh", card.get("gloss", "")), card.get("excludeGroup", ""),
+                                ipa.get(term, ""))))
     for topic, expected in COUNTS.items():
         actual = topics[topic]
         check(len(actual) == expected, f"{topic}: expected {expected} cards, got {len(actual)}")
@@ -92,7 +104,7 @@ def main(output):
             data = "\n".join(actual[:size]).encode("utf-8")
             check(hashlib.sha256(data).hexdigest() == digest, f"{topic}: v1.4 term order changed")
     output.write_text("\n".join(lines) + "\n", encoding="utf-8")
-    print(f"PASS: {len(cards)} vocabulary cards, {len(topics)} topics, v1.4 order preserved")
+    print(f"PASS: {len(cards)} cards, {len(topics)} topics, {len(ipa)} IPA entries, v1.4 order preserved")
 
 
 if __name__ == "__main__":

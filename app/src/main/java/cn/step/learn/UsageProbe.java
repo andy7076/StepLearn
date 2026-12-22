@@ -137,6 +137,18 @@ final class UsageProbe {
         if (registered) report(GuardState.CHECKING);
     }
 
+    // A confirmed Home transition can precede, or replace, the launcher's
+    // usage signal. Forget the previous target, including any in-flight poll,
+    // but retain a rapid re-entry that occurred since the button was pressed.
+    void returnedHome(long since) {
+        if (!registered) return;
+        if (poller != null) poller.thread.quit();
+        poller = null;
+        shown = null;
+        offAt = since;
+        resume();
+    }
+
     private void resume() {
         if (!registered || poller != null || !unlocked()) return;
         poller = new Poller(offAt);

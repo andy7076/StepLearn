@@ -30,19 +30,19 @@
       <div class="pitch">
         <div class="version">
           <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M6 8 3.4 3.6a.7.7 0 0 1 1.2-.7l2.7 4.4a13 13 0 0 1 9.4 0l2.7-4.4a.7.7 0 0 1 1.2.7L18 8a11.7 11.7 0 0 1 6 9.8H0A11.7 11.7 0 0 1 6 8" /><circle cx="6.6" cy="13" r="1.2" fill="var(--paper)"/><circle cx="17.4" cy="13" r="1.2" fill="var(--paper)"/></svg>
-          Android 8.0+ <span>v1.5.4</span>
+          Android 8.0+ <span>v1.5.5</span>
         </div>
         <h1 id="headline">打开应用前，<br><em>先学一下<svg aria-hidden="true" viewBox="0 0 280 22" preserveAspectRatio="none"><path d="M3 9Q92 -3 269 5l-6 3 13 1-2 6 6 2Q159 10 0 21l5-6-5-1Z"/></svg></em>。</h1>
         <p class="lede">选几个容易刷个不停的应用。下次点开时，先练几句英语口语，或学几个单词、成语。答对小测验，再继续使用。</p>
         <div class="actions">
-          <a class="primary" href="./downloads/StepLearn-1.5.4.apk" download="StepLearn-1.5.4.apk">
+          <a class="primary" href="./downloads/StepLearn-1.5.5.apk" download="StepLearn-1.5.5.apk">
             <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2v13m-5-5 5 5 5-5M3 15v4a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-4"/></svg>
             下载安卓版
           </a>
           <a class="try" href="#practice">练一句口语 <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 5l14 14M6 19h13V6"/></svg></a>
         </div>
         <div class="alternate">
-          <a id="backup" href="https://cdn.jsdelivr.net/gh/andy7076/StepLearn@v1.5.4/docs/downloads/StepLearn-1.5.4.apk" download="StepLearn-1.5.4.apk">备用下载</a>
+          <a id="backup" href="https://cdn.jsdelivr.net/gh/andy7076/StepLearn@v1.5.5/docs/downloads/StepLearn-1.5.5.apk" download="StepLearn-1.5.5.apk">备用下载</a>
           <button type="button" id="copy" hidden>
             <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
             <span aria-live="polite">复制备用链接</span>
@@ -71,8 +71,8 @@
             <path fill="#fffdf3" d="M160 225q1 24 23 26-23 5-23 28-4-24-25-28 21-3 25-26Z"/>
           </svg>
           <div class="device" aria-live="polite">
-            <img src="./assets/study.png" alt="「邀约与闲聊」学习卡展示老同学重逢时如何用 what have you been up to 问近况" width="1080" height="2340" fetchpriority="high">
-            <img src="./assets/quiz.png" alt="「邀约与闲聊」小测验中，从四个英语短语里选出 what have you been up to 补全回应" width="1080" height="2340" hidden>
+            <img src="./assets/study.png" alt="「邀约与闲聊」学习卡展示 how's it going 的美式音标及问候对话" width="1080" height="2340" fetchpriority="high">
+            <img src="./assets/quiz.png" alt="「邀约与闲聊」小测验中，从四个英语短语里选出 how's it going 补全回应" width="1080" height="2340" hidden>
             <img src="./assets/passed.png" alt="全部答对后，点继续使用即可回到原应用" width="1080" height="2340" hidden>
           </div>
           <img class="mascot" src="./assets/reader.svg" width="200" height="170" alt="">
@@ -148,7 +148,7 @@
         </details>
         <details>
           <summary>学习时状态栏会显示什么？</summary>
-          <p>学习时，应用会用纯色遮住状态栏和屏幕开孔处露出的画面。已允许悬浮窗时，会尽量保留系统时间和电量图标。未授权时，部分设备上的图标会暂时隐藏，离开学习页后恢复。</p>
+          <p>学习和答题时会尽量隐藏顶部状态栏。系统导航仍可使用，也可通过系统手势临时调出状态栏。</p>
         </details>
         <details>
           <summary>记录存在哪里？什么时候联网？</summary>
@@ -160,16 +160,17 @@
         </details>
         <details>
           <summary>能让视频先暂停，学完再接着看吗？</summary>
-          <p>所有选中守护的应用都会在答题时尝试暂停播放，无需单独设置。学习时视频应用会暂时退到后台，通过后点「继续使用」回到原页面。能否自动续播取决于播放器，支持后台播放的应用可能不会暂停。</p>
-          <p>从原图标进入时仍可能先响一小段。想通过后再启动应用，可在「学习规则 → 先学再开」添加桌面入口。</p>
+          <p>所有选中守护的应用都会在答题时尝试暂停播放，无需单独设置。学习时视频应用会暂时退到后台，通过后点「继续使用」调回原应用。若应用已被系统回收，会尝试重新打开。页面和播放进度能否恢复取决于播放器，支持后台播放的应用可能不会暂停。</p>
+          <p>从原图标进入时，目标应用的画面和声音仍可能短暂出现。想通过后再启动应用，可在「学习规则 → 先学再开」添加桌面入口。</p>
         </details>
         <details>
           <summary>听英语发音还需要装语音包吗？</summary>
-          <p>新版已内置单词、短语、例句和对话的离线发音。点小喇叭即可播放，静音或出错提示会显示在学习页内。</p>
+          <p>1,000 个英语词条都标有美式音标。单词、短语、例句和对话的美式发音都已内置，点小喇叭即可离线播放。填空题作答后会显示音标。</p>
+          <audio controls preload="none" aria-label="试听单词和例句的美式发音" style="max-width:100%" src="./assets/pronunciation.mp3"></audio>
         </details>
         <details>
           <summary>刚答过题，再次打开还要学吗？</summary>
-          <p>默认只在检测到应用重新启动时学习，切后台或切换小窗后可继续使用。如果系统没有报告关闭，可能沿用上次通过状态。「重复验证」还可设置每次切回都考或定时免测。每个应用分别记录。</p>
+          <p>默认只在检测到应用重新启动时学习，切后台或切换小窗后可继续使用。如果系统没有报告关闭，可能沿用上次通过状态。「学习频率」还可设置每次切回都考或定时免测。每个应用分别记录。</p>
         </details>
         <details>
           <summary>答错的词还能再练吗？</summary>

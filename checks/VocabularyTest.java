@@ -13,8 +13,9 @@ import static cn.step.learn.Round.Phase.*;
 public final class VocabularyTest {
     private static Card read(String line) {
         String[] f = line.split("\t", -1);
-        assert f.length == 9 : line;
-        Card c = new Card(f[0], f[1], f[2], f[3], f[4], f[5], f[6], f[7], f[8]);
+        assert f.length == 10 : line;
+        Card c = new Card(f[0], f[1], f[2], f[3], f[4], f[5], f[6], f[7], f[8], f[9]);
+        assert c.english() == !c.ipa.isBlank() : c.term;
         assert c.dialogue() == Set.of("chat", "help", "team", "feel").contains(c.topic) : c.term;
         if (c.topic.equals("idiom")) {
             assert !c.english() && c.termAt() == -1 && c.blank().isEmpty() : c.term;

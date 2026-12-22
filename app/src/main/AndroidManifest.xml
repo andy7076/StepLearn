@@ -40,7 +40,7 @@
             android:noHistory="true" />
         <activity android:name=".VideoLessonActivity" android:exported="false"
             android:taskAffinity="cn.step.learn.video" android:excludeFromRecents="true"
-            android:configChanges="screenSize|orientation|keyboardHidden|smallestScreenSize"
+            android:configChanges="screenSize|orientation|keyboardHidden|smallestScreenSize|uiMode"
             android:noHistory="true" android:theme="@style/Theme.Step.Video" />
         <service android:name=".GuardStatusService" android:exported="false"
             android:foregroundServiceType="specialUse" android:stopWithTask="false">

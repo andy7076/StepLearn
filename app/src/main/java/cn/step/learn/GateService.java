@@ -71,7 +71,7 @@ public final class GateService extends AccessibilityService {
                 () -> {
                     if (!performGlobalAction(GLOBAL_ACTION_HOME))
                         throw new IllegalStateException("Home action rejected");
-                }, () -> {});
+                }, () -> {}, null);
         changed();
     }
 
@@ -79,10 +79,12 @@ public final class GateService extends AccessibilityService {
         if (live != this || session == null
                 || event.getEventType() != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
                 || event.getPackageName() == null) return;
-        // Pane transitions can originate in background views, including the lesson UI.
-        if (event.getContentChangeTypes() != 0) return;
         if (Build.VERSION.SDK_INT >= 33 && event.getDisplayId() > Display.DEFAULT_DISPLAY) return;
         String pkg = event.getPackageName().toString();
+        // Some launchers only send a pane change or a non-fullscreen window.
+        if (session.returningHome(pkg)) { session.leave(); return; }
+        // Pane transitions can originate in background views, including the lesson UI.
+        if (event.getContentChangeTypes() != 0) return;
         // The lesson's own background is not a switch away from the video.
         if (getPackageName().equals(pkg)
                 && VideoLessonActivity.class.getName().equals(event.getClassName())) return;
