@@ -38,30 +38,6 @@ final class Store {
     }
 
     static Set<String> targets(Context c) { return new HashSet<>(prefs(c).getStringSet("targets", Collections.emptySet())); }
-    private static final String VIDEO = "pauseVideo.";
-    static boolean pauseVideoEnabled(Context c) { return prefs(c).getBoolean("pauseVideoEnabled",true); }
-    static void pauseVideoEnabled(Context c,boolean enabled) {
-        prefs(c).edit().putBoolean("pauseVideoEnabled",enabled).apply();
-    }
-    static boolean pauseVideo(Context c,String pkg) {
-        SharedPreferences p = prefs(c);
-        if (p.contains(VIDEO+pkg)) return p.getBoolean(VIDEO+pkg,false);
-        // Some short-video apps declare the social category instead of video.
-        switch (pkg) {
-            case "com.ss.android.ugc.aweme":
-            case "com.ss.android.ugc.aweme.lite":
-            case "com.smile.gifmaker":
-            case "com.kuaishou.nebula":
-            case "tv.danmaku.bili":
-                return true;
-        }
-        try {
-            return c.getPackageManager().getApplicationInfo(pkg,0).category == ApplicationInfo.CATEGORY_VIDEO;
-        } catch (PackageManager.NameNotFoundException missing) { return false; }
-    }
-    static void pauseVideo(Context c,String pkg,boolean enabled) {
-        prefs(c).edit().putBoolean(VIDEO+pkg,enabled).apply();
-    }
     static int minutes(Context c) { return prefs(c).getInt("minutes", Visits.DEFAULT_RULE); }
     static int count(Context c) { return prefs(c).getInt("count", 3); }
     static int topic(Context c) { return prefs(c).getInt("topic", 0); }
@@ -137,15 +113,16 @@ final class Store {
             clearPasses(p,e,Collections.emptySet());
         }
         e.apply();
+        StudyShortcut.sync(c);
         updateGuard(c);
     }
     static void select(Context c, Set<String> packages) {
         SharedPreferences p = prefs(c);
         SharedPreferences.Editor e = p.edit().putStringSet("targets", new HashSet<>(packages));
-        for (String old : targets(c)) if (!packages.contains(old)) e.remove(VIDEO+old);
         Visits.current.keep(packages);
         clearPasses(p,e,packages);
         e.apply();
+        StudyShortcut.sync(c);
         updateGuard(c);
     }
     static void set(Context c, String name, int value) {

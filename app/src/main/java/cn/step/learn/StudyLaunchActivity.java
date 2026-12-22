@@ -7,7 +7,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.widget.Toast;
 
-/** Optional launcher shortcut. Never run the target before the user passes here. */
+/** A pinned entry follows the current guard selection even if the launcher caches its icon. */
 public final class StudyLaunchActivity extends Activity {
     private GateView lesson;
     private String target;
@@ -22,21 +22,21 @@ public final class StudyLaunchActivity extends Activity {
             return;
         }
         target = uri.getLastPathSegment();
-        if (!selected()) {
+        if (target == null || target.isEmpty()) {
             unavailable();
             return;
         }
-        if (!Store.enabled(this)) {
+        if (!Store.enabled(this) || !Store.targets(this).contains(target)) {
             openTarget();
+            return;
+        }
+        if (!Store.allowed(this,target)) {
+            unavailable();
             return;
         }
         if (Build.VERSION.SDK_INT >= 30) getWindow().setDecorFitsSystemWindows(false);
         lesson = new GateView(this,target,this::openTarget,this::finish);
         setContentView(lesson);
-    }
-
-    private boolean selected() {
-        return target != null && Store.targets(this).contains(target) && Store.allowed(this,target);
     }
 
     private void unavailable() {
@@ -46,14 +46,23 @@ public final class StudyLaunchActivity extends Activity {
 
     private void openTarget() {
         if (isFinishing()) return;
-        Intent launch = selected() ? getPackageManager().getLaunchIntentForPackage(target) : null;
+        boolean selected = Store.targets(this).contains(target);
+        boolean guarded = selected && Store.enabled(this);
+        // Direct mode is only for an existing shortcut we actually published.
+        // Do not turn this exported Activity into an arbitrary package launcher.
+        if ((!guarded && !StudyShortcut.pinned(this,target)) || (guarded && lesson==null)
+                || !Store.allowed(this,target)) {
+            unavailable();
+            return;
+        }
+        Intent launch = getPackageManager().getLaunchIntentForPackage(target);
         if (launch == null) {
             unavailable();
             return;
         }
         try {
             startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-            if (Store.enabled(this)) Visits.current.handoff(target,android.os.SystemClock.elapsedRealtime());
+            if (guarded) Visits.current.handoff(target,android.os.SystemClock.elapsedRealtime());
             finish();
         } catch (android.content.ActivityNotFoundException | SecurityException error) {
             unavailable();

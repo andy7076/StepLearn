@@ -96,6 +96,7 @@ public final class MainActivity extends Activity {
         super.onResume();
         openingSettings=false;
         updates.onResume();
+        StudyShortcut.sync(this);
         GateService.listen(update);
         try {
             getContentResolver().registerContentObserver(
@@ -263,12 +264,6 @@ public final class MainActivity extends Activity {
         int min = Store.minutes(this);
         value(row(b,"time","重复验证",0xfffce7e4,0xffc05847,this::chooseMinutes),min==0 ? "仅重新启动" : min<0 ? "每次切回" : min+" 分钟后",MUTED);
         if (!selected.isEmpty()) {
-            boolean pauseVideo = Store.pauseVideoEnabled(this);
-            int videos=0;
-            if (pauseVideo) for (String pkg:selected) if (Store.pauseVideo(this,pkg)) videos++;
-            u.line(b,65);
-            value(row(b,"pause","学习时暂停视频",0xffe3f1ff,0xff3971aa,this::videoOptions),
-                    !pauseVideo ? "已关闭" : videos==0 ? "选择应用" : videos+" 个应用",pauseVideo ? GREEN : MUTED);
             u.line(b,65);
             value(row(b,"book","先学再开",MINT,GREEN,this::pinShortcut),"添加桌面入口",GREEN);
         }
@@ -655,49 +650,8 @@ public final class MainActivity extends Activity {
         options("每次学习","每个词都要答对，答错的题会在本轮再次出现。","count",
                 new String[]{"1 个","3 个","5 个","10 个"},new int[]{1,3,5,10},Store.count(this));
     }
-    private void videoOptions() {
-        Sheet sheet = new Sheet("学习时暂停视频","学习时将勾选的应用切到后台，尝试暂停视频。通过后点「继续使用」回到原页面，是否续播由播放器决定。");
-        LinearLayout control = u.add(sheet.body,u.pad(u.row(),14,12),0);
-        u.flex(control,u.text("暂停视频总开关",16,INK,true));
-        Switch master = u.fit(control,new Switch(this));
-        master.setContentDescription("暂停视频总开关");
-        master.setChecked(Store.pauseVideoEnabled(this));
-        u.tap(control,MINT,16,master::toggle);
-        u.add(sheet.body,u.text("关闭后，不再切后台或申请音频焦点。学习和测验照常进行，以下选择会保留。",14,MUTED,false),10);
-        List<Runnable> refreshChoices = new ArrayList<>();
-        for (String pkg : new TreeSet<>(Store.targets(this))) {
-            String label = Store.label(this,pkg);
-            LinearLayout item = u.add(sheet.body,u.pad(u.row(),14,9),8);
-            u.add(item,u.appIcon(pkg),34,34,0,0);
-            u.gap(item,12);
-            u.flex(item,u.single(u.text(label,16,INK,true)));
-            Switch toggle = u.fit(item,new Switch(this));
-            toggle.setContentDescription(label);
-            toggle.setChecked(Store.pauseVideo(this,pkg));
-            toggle.setOnCheckedChangeListener((v,on)->Store.pauseVideo(this,pkg,on));
-            u.tap(item,BG,16,toggle::toggle);
-            Runnable refresh = () -> {
-                boolean enabled = master.isChecked();
-                item.setEnabled(enabled);
-                toggle.setEnabled(enabled);
-                item.setAlpha(enabled ? 1f : .55f);
-            };
-            refreshChoices.add(refresh);
-            refresh.run();
-        }
-        master.setOnCheckedChangeListener((v,on)->{
-            Store.pauseVideoEnabled(this,on);
-            for (Runnable refresh : refreshChoices) refresh.run();
-        });
-        u.add(sheet.body,u.text("想避免开头的一小段声音？可用「先学再开」添加桌面入口。",14,MUTED,false),18);
-        sheet.action("完成",()->{},true);
-        sheet.dialog.setOnDismissListener(d->{
-            if (!isFinishing() && !isDestroyed() && current==Page.HOME) home();
-        });
-        sheet.show();
-    }
     private void pinShortcut() {
-        Sheet sheet = new Sheet("先学再开","选一个应用添加桌面快捷方式。守护开启时，每次点这个入口都会先测验，答对后才启动应用。关闭守护后可直接打开应用。");
+        Sheet sheet = new Sheet("先学再开","首次添加后，请把新入口拖到习惯的位置。系统原图标不会被替换。守护开启时，点带书本角标的入口会先测验。关闭守护或取消选择该应用后，此入口会恢复应用图案，点击直接打开。桌面可能保留快捷方式角标。");
         for (String pkg : new TreeSet<>(Store.targets(this))) {
             LinearLayout item = u.add(sheet.body,u.pad(u.row(),14,10),8);
             u.add(item,u.appIcon(pkg),34,34,0,0);

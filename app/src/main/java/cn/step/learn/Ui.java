@@ -132,9 +132,6 @@ final class Ui {
         @Override protected void onDraw(Canvas cv) {
             super.onDraw(cv); cv.scale(getWidth()/24f,getHeight()/24f);
             switch(name) {
-                case "pause":
-                    cv.drawCircle(12,12,9.5f,ink);
-                    lines(cv,9.5f,8.5f,9.5f,15.5f); lines(cv,14.5f,8.5f,14.5f,15.5f);break;
                 case "next": lines(cv,9,5,16,12,9,19); break;
                 case "back": lines(cv,15,5,8,12,15,19); break;
                 case "x": lines(cv,6,6,18,18); lines(cv,18,6,6,18); break;
