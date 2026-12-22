@@ -3,6 +3,9 @@ package cn.step.learn;
 import android.app.KeyguardManager;
 import android.content.ActivityNotFoundException;
 import android.content.Context;
+import android.content.BroadcastReceiver;
+import android.content.Intent;
+import android.content.IntentFilter;
 import android.graphics.PixelFormat;
 import android.os.Build;
 import android.os.PowerManager;
@@ -32,6 +35,17 @@ final class GateSession {
     private GateView gate;
     private GateBackdrop backdrop;
     private int generation;
+    private final Visits visits = Visits.current;
+    private String starting;
+    private long startingAt;
+    private final BroadcastReceiver stopped = new BroadcastReceiver() {
+        @Override public void onReceive(Context c, Intent intent) {
+            String pkg = intent.getData() == null ? null : intent.getData().getSchemeSpecificPart();
+            if (pkg == null || !targets.contains(pkg)) return;
+            visits.closed(pkg);
+            if (pkg.equals(active) && gate == null) leave();
+        }
+    };
 
     GateSession(Context context, int windowType, Runnable goHome, Runnable failed) {
         this.context = context;
@@ -43,6 +57,10 @@ final class GateSession {
         power = context.getSystemService(PowerManager.class);
         reload();
         Store.restorePasses(context, until, targets, minutes);
+        IntentFilter stop = new IntentFilter(Intent.ACTION_PACKAGE_RESTARTED);
+        stop.addAction(Intent.ACTION_PACKAGE_REMOVED);
+        stop.addDataScheme("package");
+        context.registerReceiver(stopped,stop);
     }
 
     void reload() {
@@ -56,6 +74,20 @@ final class GateSession {
         if (active != null && !targets.contains(active)) leave();
     }
 
+    void close() {
+        context.unregisterReceiver(stopped);
+        leave();
+    }
+
+    // The launch preview can precede an Activity event. A floating view on
+    // its own is never sufficient to close or dismiss a lesson.
+    void preview(String pkg) {
+        if (minutes == Visits.SESSION && targets.contains(pkg) && !pkg.equals(active)) {
+            starting = pkg;
+            startingAt = SystemClock.elapsedRealtime();
+        }
+    }
+
     void foreground(String pkg) {
         if (pkg == null || targets.isEmpty() || !power.isInteractive() || keyguard.isKeyguardLocked()) {
             leave();
@@ -63,20 +95,28 @@ final class GateSession {
         }
         // Repeated events (or polls) and in-app navigation never restart a lesson.
         if (pkg.equals(active)) return;
+        boolean launch = pkg.equals(starting) && SystemClock.elapsedRealtime()-startingAt < 2500;
         leave();
         if (!targets.contains(pkg) || !Store.allowed(context, pkg)) return;
         active = pkg;
-        if (until.getOrDefault(pkg, 0L) > SystemClock.elapsedRealtime()) return;
+        long now = SystemClock.elapsedRealtime();
+        if (visits.consume(pkg,now)) {
+            remember();
+            return;
+        }
+        if (visits.resume(pkg,minutes,launch)) return;
+        if (until.getOrDefault(pkg, 0L) > now) return;
         until.remove(pkg);
         show(pkg);
     }
 
     private void show(String pkg) {
         int token = ++generation;
-        // The underlying app keeps focus so Home and system navigation stay available.
+        // Handle Back only in this window. Do not forward it to the guarded app.
         WindowManager.LayoutParams params = new WindowManager.LayoutParams(
                 WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT,
-                windowType, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.OPAQUE);
+                windowType, WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM
+                        | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL, PixelFormat.OPAQUE);
         try {
             gate = new GateView(context, pkg, () -> pass(token), () -> quit(token));
             gate.setClickable(true);
@@ -101,12 +141,18 @@ final class GateSession {
 
     private void pass(int token) {
         if (generation != token || gate == null) return;
-        if (minutes > 0) {
+        remember();
+        hide();
+    }
+
+    private void remember() {
+        if (minutes == Visits.SESSION) {
+            visits.pass(active);
+        } else if (minutes > 0) {
             long expiry = SystemClock.elapsedRealtime() + minutes * 60_000L;
             until.put(active, expiry);
             Store.rememberPass(context, active, expiry);
         }
-        hide();
     }
 
     private void quit(int token) {
@@ -118,17 +164,11 @@ final class GateSession {
             Log.w("GateSession", "Could not return home", ex);
             return;
         }
-        // Android may silently reject a fallback service's Home intent. Only
-        // the foreground detector can confirm that the user actually left.
-        if (windowType == WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY
-                && generation == token && gate != null) {
-            gate.postDelayed(() -> {
-                if (generation == token && gate != null) leave();
-            }, 500);
-        }
+        // Never uncover the app on a timer. Wait for the actual foreground change.
     }
 
     void leave() {
+        starting = null;
         active = null;
         hide();
     }
@@ -140,7 +180,7 @@ final class GateSession {
         generation++;
         if (backdrop != null) backdrop.remove();
         backdrop = null;
-        old.dispose();
+        old.dispose(active == null);
         if (old.getParent() != null) windows.removeViewImmediate(old);
     }
 }

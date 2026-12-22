@@ -153,7 +153,7 @@ final class UpdateClient {
             throws IOException {
         boolean apk = progress != null;
         URL original = UpdateRelease.endpoint(source), url = original;
-        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(apk ? 40 : 7);
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(apk ? 180 : 7);
         for (int redirects=0; redirects<=4; redirects++) {
             checkCancelled();
             HttpsURLConnection connection = (HttpsURLConnection) url.openConnection();

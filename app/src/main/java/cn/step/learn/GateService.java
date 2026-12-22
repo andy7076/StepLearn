@@ -62,7 +62,7 @@ public final class GateService extends AccessibilityService {
     @Override protected void onServiceConnected() {
         super.onServiceConnected();
         if (live != this) registerReceiver(screenOff, new IntentFilter(Intent.ACTION_SCREEN_OFF));
-        if (session != null) session.leave();
+        if (session != null) session.close();
         Store.noteConnection(this);
         live = this;
         // Stop the fallback detector and remove its overlay before restoring any passes.
@@ -87,7 +87,12 @@ public final class GateService extends AccessibilityService {
         // event. Only an actual switch away from the selected app ends the session.
         if (!event.isFullScreen()) {
             String type = String.valueOf(event.getClassName());
-            if (getPackageName().equals(pkg) || type.startsWith("android.widget.")
+            if ("android.widget.FrameLayout".equals(type) || "android.window.SplashScreenView".equals(type)) {
+                session.preview(pkg);
+                return;
+            }
+            if (getPackageName().equals(pkg) || "com.android.systemui".equals(pkg)
+                    || "android.view.View".equals(type) || type.startsWith("android.widget.")
                     || type.startsWith("android.inputmethodservice.")) return;
         }
         session.foreground(pkg);
@@ -96,7 +101,7 @@ public final class GateService extends AccessibilityService {
     private void disconnect() {
         if (live != this) return;
         live = null;
-        if (session != null) session.leave();
+        if (session != null) session.close();
         session = null;
         unregisterReceiver(screenOff);
         GuardStatusService.sync(this);

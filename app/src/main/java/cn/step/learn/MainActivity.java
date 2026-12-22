@@ -242,7 +242,11 @@ public final class MainActivity extends Activity {
             u.line(b,65);
         }
         int min = Store.minutes(this);
-        value(row(b,"time","重复验证",0xfffce7e4,0xffc05847,this::chooseMinutes),min==0 ? "每次打开" : min+" 分钟后",MUTED);
+        value(row(b,"time","重复验证",0xfffce7e4,0xffc05847,this::chooseMinutes),min==0 ? "仅重新启动" : min<0 ? "每次切回" : min+" 分钟后",MUTED);
+        if (!selected.isEmpty()) {
+            u.line(b,65);
+            value(row(b,"book","先学再开",MINT,GREEN,this::pinShortcut),"添加桌面入口",GREEN);
+        }
         String version;
         try { version = getPackageManager().getPackageInfo(getPackageName(),0).versionName; }
         catch (android.content.pm.PackageManager.NameNotFoundException unavailable) { version = ""; }
@@ -606,9 +610,22 @@ public final class MainActivity extends Activity {
         options("每次学习","每个词都要答对，答错的题会在本轮再次出现。","count",
                 new String[]{"1 个","3 个","5 个","10 个"},new int[]{1,3,5,10},Store.count(this));
     }
+    private void pinShortcut() {
+        Sheet sheet = new Sheet("先学再开","选一个应用添加桌面快捷方式。每次点这个入口都会先测验，答对后才启动应用，避免视频提前播放。原图标仍按守护规则运行。");
+        for (String pkg : new TreeSet<>(Store.targets(this))) {
+            LinearLayout item = u.add(sheet.body,u.pad(u.row(),14,10),8);
+            u.add(item,u.appIcon(pkg),34,34,0,0);
+            u.gap(item,12);
+            u.flex(item,u.text(Store.label(this,pkg),16,INK,true));
+            u.fit(item,u.text("添加",15,GREEN,true));
+            u.tap(item,BG,16,()->{sheet.dialog.dismiss(); StudyShortcut.pin(this,pkg);});
+        }
+        sheet.show();
+    }
+
     private void chooseMinutes() {
-        options("重复验证","通过后，可为同一个应用保留一段免测时间。到期后再次进入才会测验，使用中不会打断。","minutes",
-             new String[]{"每次打开都要学","5 分钟内免测","15 分钟内免测","30 分钟内免测","60 分钟内免测"},
-             new int[]{0,5,15,30,60},Store.minutes(this));
+        options("重复验证","默认通过后切后台、换应用或切小窗都不重测。识别到应用重新启动才会再考。系统未报告关闭时，可能沿用上次通过状态。","minutes",
+             new String[]{"仅重新启动时学习","每次切回都要学","5 分钟内免测","15 分钟内免测","30 分钟内免测","60 分钟内免测"},
+             new int[]{0,-1,5,15,30,60},Store.minutes(this));
     }
 }

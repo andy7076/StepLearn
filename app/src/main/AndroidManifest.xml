@@ -19,9 +19,8 @@
         </intent>
         <intent><action android:name="android.intent.action.DIAL" /></intent>
         <intent><action android:name="android.settings.SETTINGS" /></intent>
-        <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>
     </queries>
-    <application android:theme="@style/Theme.Step" android:label="@string/app_name"
+    <application android:enableOnBackInvokedCallback="true" android:theme="@style/Theme.Step" android:label="@string/app_name"
         android:icon="@mipmap/ic_launcher" android:allowBackup="false"
         android:supportsRtl="true" android:usesCleartextTraffic="false">
         <provider android:name=".UpdateProvider" android:authorities="cn.step.learn.updates"
@@ -35,6 +34,10 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <activity android:name=".StudyLaunchActivity" android:exported="true"
+            android:taskAffinity="cn.step.learn.shortcut" android:excludeFromRecents="true"
+            android:configChanges="screenSize|orientation|keyboardHidden|smallestScreenSize"
+            android:noHistory="true" />
         <service android:name=".GuardStatusService" android:exported="false"
             android:foregroundServiceType="specialUse" android:stopWithTask="false">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"

@@ -111,7 +111,7 @@ public final class GuardStatusService extends Service {
         observing=false;
         if (probe!=null) probe.stop();
         probe=null;
-        if (session!=null) session.leave();
+        if (session!=null) session.close();
         session=null;
         watched=null;
     }

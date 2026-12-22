@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Stage the exact signed APK and a matching manifest. Signing keys never leave the local machine."""
-import argparse, hashlib, json, os, pathlib, re, shutil, subprocess
+import argparse, hashlib, json, os, pathlib, re, shutil, subprocess, sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 DOCS = ROOT / 'docs'
@@ -24,6 +24,7 @@ code,version=match.groups()
 build=(ROOT/'app/build.gradle').read_text()
 if not re.search(r'\bversionCode\s+'+code+r'\b',build) or "versionName '"+version+"'" not in build:
     parser.error('APK version does not match app/build.gradle')
+subprocess.run([sys.executable, str(ROOT/'checks/check-speech.py'), str(args.apk)], check=True)
 data=args.apk.read_bytes()
 if not 0<len(data)<=32*1024*1024: parser.error('Unexpected APK size')
 manifest=DOCS/'update.json'

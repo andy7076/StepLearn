@@ -7,8 +7,8 @@
 <p align="center">
   <a href="https://andy7076.github.io/StepLearn/">项目主页</a>　·　
   <a href="https://andy7076.github.io/StepLearn/#practice">在线试学</a>　·　
-  <a href="https://github.com/andy7076/StepLearn/releases/download/v1.5.0/StepLearn-1.5.0.apk">下载安卓版 v1.5.0</a>　·　
-  <a href="https://andy7076.github.io/StepLearn/downloads/StepLearn-1.5.0.apk">备用下载</a>
+  <a href="https://github.com/andy7076/StepLearn/releases/download/v1.5.1/StepLearn-1.5.1.apk">下载安卓版 v1.5.1</a>　·　
+  <a href="https://andy7076.github.io/StepLearn/downloads/StepLearn-1.5.1.apk">备用下载</a>
 </p>
 
 选好容易刷个不停的应用。下次打开时，先看几张学习卡，再答一轮小测验。答错的题会排到队尾，全部答对后点「继续使用」即可回到刚才的应用。临时改变主意，也可以随时返回桌面。
@@ -26,9 +26,17 @@
 
 系统可能会限制通过安装包安装的应用开启无障碍服务。请先确认来源并阅读[安卓的受限制设置说明](https://support.google.com/android/answer/12623953?hl=zh-Hans)，再决定是否授权。
 
+## 避免视频抢先播放
+
+如果打开应用就会自动播放视频，在「学习规则 → 先学再开」中选择已守护的应用，确认添加桌面快捷方式。点带小书角标的「先学·应用名」，通过测验并点「打开」后，才会启动目标应用。这个入口每次主动点击都会先测验。切回已经打开的应用时，请从最近任务或原应用图标进入。
+
+从原图标、通知或其他链接启动时，目标应用先进入前台。学习页会临时申请音频焦点，让配合的播放器暂停。正在听的其他媒体也可能暂停。不会修改系统音量。部分应用仍可能先响一小段，或忽略暂停请求。已在后台播放的音视频也不会被快捷方式强制停止。
+
+守护中按返回键、侧滑返回或点「返回桌面」会退出到桌面，未通过的应用不会被放行。自由练习中返回仍会回到「先学一下」。
+
 ## 练一句能用得上的口语
 
-在「学习规则 → 学习内容」里选择主题。四组口语各有 100 段双语对话，先读对方的话，再看如何回应。有离线英语语音包时，可以分别点喇叭听短语、对方的话和完整回应。
+在「学习规则 → 学习内容」里选择主题。四组口语各有 100 段双语对话，先读对方的话，再看如何回应。可以分别点喇叭听短语、对方的话和完整回应。发音已内置，无需系统英语语音包或网络。播放状态、静音和出错提示会显示在当前页面的操作按钮上方。
 
 | 口语主题 | 对方说 | 试着回应 |
 | --- | --- | --- |
@@ -43,8 +51,10 @@
 
 - **1,000 条英语内容**　除了 400 组口语，日常、旅行、职场英语各有 200 个词汇和短语，附词性、常用搭配和双语例句。另有 30 个常用成语，继续使用选义题。
 - **每次 1、3、5 或 10 个**　默认每次 3 个，各主题独立循环。错题会收入错题本。复习时首答正确，完成本轮后就会移除。
-- **按应用单独计时**　默认离开后再进入需重新学习。也可设置 5、15、30 或 60 分钟免测。到期不会中断当前使用，同一次开机内服务重连保留未到期时间。
+- **默认仅重新启动时学习**　每个应用单独记录本次通过状态。返回桌面、切后台或切换小窗再回来时，默认不重测。系统报告强行停止，或检测到新的启动画面后，再打开会重新学习。也可以在「重复验证」里选择每次切回都考，或 5、15、30、60 分钟免测。已有定时设置会保留。
 - **本机记录**　查看今日已学、完成轮次和连续天数。自由练习也计入学习量，但不会解锁其他应用。
+
+安卓不会始终告知其他应用的关闭状态。厂商小窗、部分启动器以及备用守护可能无法区分恢复和重新启动。未收到关闭信号时会优先保留通过状态。暂停守护、移除目标、切换验证规则或「先学一下」进程重启会清除本次通过状态。限时免测仍按同一次开机的原截止时间计算。
 
 ## 升级与下载
 
@@ -54,7 +64,7 @@
 
 从 1.3 起，在首页下方点「检查更新」。有新版本时可查看说明、下载或取消。安装前先核对文件大小、SHA-256、包名、版本和签名，最后由安卓系统显示安装确认页。如果系统要求允许此来源安装应用，可在更新后撤销。也可以始终手动下载 APK。
 
-应用并行查询 GitHub Pages、jsDelivr、GitHub Raw 和 GitHub Releases，选取可用来源中版本号最高的一份。下载失败自动切换地址。公共节点可能受网络环境或缓存影响，无法保证各地始终可用。手动下载时可比对 [SHA-256 校验文件](https://github.com/andy7076/StepLearn/releases/download/v1.5.0/StepLearn-1.5.0.apk.sha256)。
+应用并行查询 GitHub Pages、jsDelivr、GitHub Raw 和 GitHub Releases，选取可用来源中版本号最高的一份。下载失败自动切换地址。公共节点可能受网络环境或缓存影响，无法保证各地始终可用。手动下载时可比对 [SHA-256 校验文件](https://github.com/andy7076/StepLearn/releases/download/v1.5.1/StepLearn-1.5.1.apk.sha256)。
 
 ## 一加与 ColorOS 的后台设置
 
@@ -100,6 +110,20 @@
 | [app/src/main/java/cn/step/learn](app/src/main/java/cn/step/learn) | 原生 Java 实现。GateService 处理守护，Round 负责测验，UpdateClient 处理更新。 |
 | [docs](docs) | GitHub Pages 静态主页、试学、截图、更新清单与安装包。 |
 | [checks](checks) | 本地测试、离线构建、发布校验脚本。 |
+
+### 离线英语发音
+
+语音由 [Piper](https://github.com/OHF-Voice/piper1-gpl) 和 [LJSpeech medium 美式英语模型](https://brycebeattie.com/files/tts/) 在构建前合成。[模型说明](https://huggingface.co/rhasspy/piper-voices/blob/main/en/en_US/ljspeech/medium/MODEL_CARD)和 [LJ Speech 数据集](https://keithito.com/LJ-Speech-Dataset/)可查阅来源。APK 只包含生成的音频和索引，播放时使用安卓系统解码器。
+
+普通构建无需生成语音。修改英语题库时，在独立的 Python 3.11 环境中安装 `piper-tts==1.3.0`、支持 libopus 的 FFmpeg，并准备 [模型和同名 .json](https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_US/ljspeech/medium)。运行以下命令更新语音包，模型或发音规则变更时使用新的缓存目录。
+
+```sh
+python3 checks/build-speech.py /path/to/en_US-ljspeech-medium.onnx /path/to/clip-cache
+./checks/run.sh
+python3 checks/check-speech.py /path/to/step.apk
+```
+
+当前 2,400 个播放入口对应 2,399 段独立音频。检查脚本核对文本、片段边界、Ogg 校验码和时长，传入 APK 时还检查音频可直接按偏移播放。
 
 ### 维护者发布流程
 

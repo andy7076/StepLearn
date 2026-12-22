@@ -4,7 +4,6 @@ import android.content.*;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.os.Build;
-import android.speech.tts.*;
 import android.text.SpannableString;
 import android.text.Spanned;
 import android.text.style.ForegroundColorSpan;
@@ -23,10 +22,11 @@ final class GateView extends FrameLayout {
     private final Runnable onPass, onQuit;
     private final boolean review;
     private final Round round;
-    private TextToSpeech voice;
-    private boolean ready, closed;
-    private String toRead;
-    private final boolean canSpeak;
+    private final LessonAudio audio;
+    private final LessonFocus focus;
+    private TextView audioStatus;
+    private Runnable unregisterBack;
+    private boolean closed;
     private int version;
     private Paint barPaint;
 
@@ -37,12 +37,14 @@ final class GateView extends FrameLayout {
         super(c);
         u = new Ui(c);
         this.pkg = pkg;
+        audio = new LessonAudio(c,this::showAudioStatus);
+        focus = pkg == null || c instanceof StudyLaunchActivity ? null : new LessonFocus(c,audio::stop);
+        if (focus != null) focus.start();
         this.label = pkg == null ? (review ? "错题复习" : "自由练习") : Store.label(c,pkg);
         this.onPass = onPass;
         this.onQuit = onQuit;
         this.review = review;
         this.round = Store.start(c,review);
-        canSpeak = !c.getPackageManager().queryIntentServices(new Intent(TextToSpeech.Engine.INTENT_ACTION_TTS_SERVICE),0).isEmpty();
         setBackgroundColor(BG);
         if (pkg != null && Build.VERSION.SDK_INT >= 30) {
             setOnApplyWindowInsetsListener((v,w)->{
@@ -63,43 +65,54 @@ final class GateView extends FrameLayout {
         canvas.drawRect(0,0,getWidth(),getPaddingTop(),barPaint);
         canvas.drawRect(0,getHeight()-getPaddingBottom(),getWidth(),getHeight(),barPaint);
     }
-    void dispose() {
-        closed = true;
-        if (voice != null) { voice.stop(); voice.shutdown(); voice=null; }
+    @Override protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        if (pkg != null && Build.VERSION.SDK_INT >= 33) {
+            android.window.OnBackInvokedDispatcher dispatcher = findOnBackInvokedDispatcher();
+            if (dispatcher != null) {
+                android.window.OnBackInvokedCallback back = this::exit;
+                dispatcher.registerOnBackInvokedCallback(
+                        android.window.OnBackInvokedDispatcher.PRIORITY_OVERLAY, back);
+                unregisterBack = () -> dispatcher.unregisterOnBackInvokedCallback(back);
+            }
+        }
     }
+
+    @Override protected void onDetachedFromWindow() {
+        if (focus != null) focus.close();
+        audio.stop();
+        if (unregisterBack != null) {
+            unregisterBack.run();
+            unregisterBack = null;
+        }
+        super.onDetachedFromWindow();
+    }
+
+    @Override public boolean dispatchKeyEvent(KeyEvent event) {
+        if (pkg != null && event.getKeyCode() == KeyEvent.KEYCODE_BACK) {
+            if (event.getAction() == KeyEvent.ACTION_UP && !event.isCanceled()) exit();
+            return true;
+        }
+        return super.dispatchKeyEvent(event);
+    }
+
+    void dispose() { dispose(false); }
+
+    void dispose(boolean leavingApp) {
+        closed = true;
+        audio.close();
+        if (focus != null) focus.close(leavingApp);
+    }
+
     void exit() { if (!closed) onQuit.run(); }
 
-    private void read(String term) {
-        if (closed) return;
-        toRead = term;
-        if (voice != null) {
-            if (ready) pronounce();
-            return;
-        }
-        voice = new TextToSpeech(getContext().getApplicationContext(),status->post(()->{
-            if (closed || voice == null) return;
-            if (status == TextToSpeech.SUCCESS) {
-                voice.setLanguage(Locale.US);
-                Set<Voice> installed = voice.getVoices();
-                Voice selected=null;
-                if (installed != null) for (Voice candidate : installed) {
-                    if (candidate.isNetworkConnectionRequired() || !candidate.getLocale().getLanguage().equals("en")
-                        || candidate.getFeatures().contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED)) continue;
-                    selected=candidate;
-                    if (Locale.US.equals(candidate.getLocale())) break;
-                }
-                if (selected != null && voice.setVoice(selected)==TextToSpeech.SUCCESS) {
-                    ready=true; pronounce(); return;
-                }
-            }
-            voice.shutdown(); voice=null;
-            Toast.makeText(getContext(),"手机上没有可用的离线英语语音包",Toast.LENGTH_SHORT).show();
-        }));
+    private void showAudioStatus(String message) {
+        if (closed || audioStatus == null) return;
+        audioStatus.setTextColor(message.startsWith("正在") ? GREEN : RED);
+        audioStatus.setText(message);
+        audioStatus.setVisibility(message.isEmpty() ? GONE : VISIBLE);
     }
-    private void pronounce() {
-        if (toRead!=null && voice.speak(toRead,TextToSpeech.QUEUE_FLUSH,null,"word")==TextToSpeech.ERROR)
-            Toast.makeText(getContext(),"无法播放发音",Toast.LENGTH_SHORT).show();
-    }
+
     private Runnable action(Runnable callback) {
         int current = version;
         return ()->{ if (current==version && !closed) callback.run(); };
@@ -111,8 +124,8 @@ final class GateView extends FrameLayout {
     }
     private void render() {
         version++;
-        toRead=null;
-        if (voice!=null && ready) voice.stop();
+        audio.stop();
+        audioStatus = null;
         LinearLayout page = u.mount(this);
         LinearLayout header = u.add(page,u.pad(u.row(),20,10),5);
         if (pkg!=null) {
@@ -123,7 +136,7 @@ final class GateView extends FrameLayout {
         u.flex(header,u.single(u.text(pkg==null ? label : (round.phase()==COMPLETE ? label : "打开 "+label+" 前"),16,INK,true)));
         u.gap(header,8);
         if (round.phase()!=COMPLETE) {
-            TextView close = u.fit(header,u.pad(u.center(u.text(pkg==null?"退出练习":"返回桌面",14,MUTED,true)),13,11));
+            TextView close = u.fit(header,u.pad(u.center(u.text(pkg==null?"退出练习":getContext() instanceof StudyLaunchActivity?"取消打开":"返回桌面",14,MUTED,true)),13,11));
             u.tap(close,WHITE,24,this::exit);
         }
         LinearLayout body = u.scroll(page);
@@ -155,10 +168,9 @@ final class GateView extends FrameLayout {
     }
 
     private void speakButton(LinearLayout row,String what,String text,int size,int color) {
-        if (!canSpeak) return;
         View play=u.add(row,u.tile("audio",GREEN,color),size,size,0,0);
         play.setContentDescription("朗读"+what);
-        u.tap(play,color,13,()->read(text));
+        u.tap(play,color,13,action(() -> audio.play(text)));
     }
     private TextView example(Round.Card item) {
         TextView t=u.text(item.example,17,INK,false);
@@ -207,6 +219,11 @@ final class GateView extends FrameLayout {
         u.add(sentence,example(item),english?3:9);
         if (!item.translation.isEmpty())
             u.add(sentence,u.text(item.translation,14,MUTED,false),8).setLineSpacing(u.d(2),1);
+        if (english) {
+            audioStatus = u.add(footer,u.pad(u.center(u.text("",14,GREEN,true)),0,6),0);
+            audioStatus.setAccessibilityLiveRegion(ACCESSIBILITY_LIVE_REGION_POLITE);
+            audioStatus.setVisibility(GONE);
+        }
         LinearLayout actions=u.add(footer,u.row(),0);
         if (round.studiedIndex()>0) {
             TextView prev = u.fit(actions,u.pad(u.center(u.text("上一个",16,GREEN,true)),20,16));
@@ -282,9 +299,9 @@ final class GateView extends FrameLayout {
         u.add(body,u.center(u.text(summary,15,MUTED,false)),10);
         if (pkg!=null) {
             int min=Store.minutes(getContext());
-            u.add(footer,u.center(u.text(min==0?"离开后再次打开需要重新学习":"通过后 "+min+" 分钟内，该应用免测",14,MUTED,false)),0);
+            u.add(footer,u.center(u.text(min==0?"切后台或切小窗后可继续使用":min<0?"下次切回应用时重新学习":"通过后 "+min+" 分钟内，该应用免测",14,MUTED,false)),0);
         }
-        TextView forward = u.add(footer,u.button(pkg==null ? (review?"返回错题本":"完成练习") : "继续使用 "+label,action(onPass)),12);
+        TextView forward = u.add(footer,u.button(pkg==null ? (review?"返回错题本":"完成练习") : (getContext() instanceof StudyLaunchActivity ? "打开 " : "继续使用 ")+label,action(onPass)),12);
         u.single(forward);
     }
 }

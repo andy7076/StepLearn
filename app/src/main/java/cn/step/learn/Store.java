@@ -101,13 +101,17 @@ final class Store {
     static void enable(Context c, boolean on) {
         SharedPreferences p = prefs(c);
         SharedPreferences.Editor e = p.edit().putBoolean("enabled", on);
-        if (!on) clearPasses(p,e,Collections.emptySet());
+        if (!on) {
+            Visits.current.clear();
+            clearPasses(p,e,Collections.emptySet());
+        }
         e.apply();
         updateGuard(c);
     }
     static void select(Context c, Set<String> packages) {
         SharedPreferences p = prefs(c);
         SharedPreferences.Editor e = p.edit().putStringSet("targets", new HashSet<>(packages));
+        Visits.current.keep(packages);
         clearPasses(p,e,packages);
         e.apply();
         updateGuard(c);
@@ -115,7 +119,10 @@ final class Store {
     static void set(Context c, String name, int value) {
         SharedPreferences p = prefs(c);
         SharedPreferences.Editor e = p.edit().putInt(name, value);
-        if ("minutes".equals(name) && value != minutes(c)) clearPasses(p,e,Collections.emptySet());
+        if ("minutes".equals(name) && value != minutes(c)) {
+            Visits.current.clear();
+            clearPasses(p,e,Collections.emptySet());
+        }
         e.apply();
         updateGuard(c);
     }
