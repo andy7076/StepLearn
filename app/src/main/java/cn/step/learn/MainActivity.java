@@ -81,9 +81,8 @@ public final class MainActivity extends Activity {
         boolean configuredBefore = Store.everConnected(this) || (hadSystemStop && !Store.targets(this).isEmpty());
         GuardState next = GuardState.resolve(GateService.connected(),GateService.authorized(this),
                 configuredBefore,!Store.enabled(this),!Store.targets(this).isEmpty());
-        if (next==GuardState.WAITING && GuardStatusService.usingBackup())
-            return GuardStatusService.backupState();
-        return connection.display(next,SystemClock.elapsedRealtime(),false);
+        return connection.display(next,SystemClock.elapsedRealtime(),
+                GuardStatusService.usingBackup() ? GuardStatusService.backupState() : null);
     }
     private final Runnable update = () -> {
         if (isFinishing()) return;
@@ -128,7 +127,8 @@ public final class MainActivity extends Activity {
     }
     private boolean protectedTask() {
         return GuardState.hideTask(Store.closeOnLeave(this), Store.enabled(this),
-                !Store.targets(this).isEmpty(), GateService.connected(), GateService.authorized(this));
+                !Store.targets(this).isEmpty(), GateService.connected(), GateService.authorized(this),
+                GuardStatusService.usingBackup());
     }
     private void applyRecentTaskChoice() {
         // Exclude this task consistently. Finishing it is a separate decision.
@@ -196,30 +196,18 @@ public final class MainActivity extends Activity {
             root.postDelayed(connectionTimeout,connection.remaining(SystemClock.elapsedRealtime()));
         statusRunning = GuardStatusService.running();
         Set<String> selected = Store.targets(this);
-        LinearLayout guardTitle = section(body,"应用守护");
-        boolean backup = state == GuardState.BACKUP;
-        boolean checking = state == GuardState.CHECKING, limited = state == GuardState.LIMITED;
+        LinearLayout title = section(body,"打开应用前先学习");
         boolean paused = state == GuardState.PAUSED;
-        boolean active = state == GuardState.ACTIVE || backup;
-        boolean interrupted = state == GuardState.INTERRUPTED || state == GuardState.DETACHED || limited;
-        int statusColor = active ? GREEN : interrupted ? RED : MUTED;
-        LinearLayout status = u.fit(guardTitle,u.pad(u.row(),9,5));
-        status.setBackground(u.box(active ? MINT : interrupted ? PINK : 0xffedeFE8,20));
-        u.glyph(status,"dot",statusColor,11); u.gap(status,4);
-        u.fit(status,u.text(state.label,12,statusColor,true));
-        u.tap(status,Color.TRANSPARENT,20,backup || limited || checking ? this::backupOptions : this::permission);
-        u.gap(guardTitle,9);
-        Switch master = u.fit(guardTitle,new Switch(this));
+        boolean fallback = GuardStatusService.usingBackup();
+        Switch master = u.fit(title,new Switch(this));
         master.setMinHeight(u.d(44));
-        master.setContentDescription("应用守护总开关");
-        master.setChecked(Store.enabled(this));
+        master.setContentDescription("打开应用前先学习");
+        master.setChecked(!paused);
         master.setOnCheckedChangeListener((v,on)->{
             Store.enable(this,on);
             home();
             if (on && selected.isEmpty()) picker();
-            else if (on && state==GuardState.OFF) permission();
         });
-
         LinearLayout a = card(body);
         LinearLayout entry = row(a, "apps", "选择应用", MINT, GREEN, this::picker);
         if (!selected.isEmpty()) {
@@ -231,42 +219,37 @@ public final class MainActivity extends Activity {
             }
         }
         value(entry, selected.isEmpty() ? "去选择" : selected.size()+" 个", selected.isEmpty() ? GREEN : MUTED);
-        u.line(a,65);
-        LinearLayout auth = row(a, "shield", "无障碍服务",0xfff0eafd,0xff7759ac,this::permission);
-        value(auth,paused ? (GateService.connected() ? "已连接" :
-                Boolean.TRUE.equals(GateService.authorized(this)) ? "已授权" : "未开启") : state.action,
-                active || paused || state==GuardState.EMPTY ? MUTED : GREEN);
-        if (active || limited || checking || state==GuardState.DETACHED || state==GuardState.WAITING) {
+        if (paused) {
+            hint(a,"已关闭。打开应用时不会弹题，名单和学习记录已保留。",false);
+        } else if (selected.isEmpty()) {
+            hint(a,"选好应用后，设置打开时自动弹题，或添加先答题再打开的桌面图标。",false);
+        } else {
             u.line(a,65);
-            boolean ready=Store.backup(this) && Backup.ready(this);
-            String label = backup ? "已检测到切换" : limited ? "点击排查" : checking ? "正在检测" : !Store.backup(this) ? "去设置" :
-                    !ready ? "待完善" : active ? "已就绪" : "检查状态";
-            value(row(a,"shield","备用守护",MINT,GREEN,this::backupOptions),label,
-                    active && !backup && ready ? MUTED : GREEN);
-            boolean notices = getSystemService(android.app.NotificationManager.class).areNotificationsEnabled();
-            String detail = !Store.showStatus(this) ? "已关闭" : !notices ? "允许通知" :
-                    statusRunning ? "运行中" : "检查状态";
+            value(row(a,"book","先学再开",MINT,GREEN,this::pinShortcut),"添加桌面图标",GREEN);
+            boolean connected=GateService.connected();
+            boolean authorized=Boolean.TRUE.equals(GateService.authorized(this));
             u.line(a,65);
-            LinearLayout notice = row(a,"dot","常驻通知",MINT,GREEN,this::statusOptions);
-            value(notice,detail,statusRunning && notices ? MUTED : GREEN);
-            LinearLayout safety = u.add(a,u.pad(u.row(),16,12),0);
-            safety.setBackground(u.box(0xffedf6ef,18));
-            u.flex(safety,u.text(protectedTask() ? "防误清理已开 · 离开后不留任务卡" : "防误清理已关 · 保留最近任务卡",13,GREEN,true));
-            u.glyph(safety,"next",GREEN,15);
-            u.tap(safety,MINT,18,this::recentChoice);
+            value(row(a,"shield","无障碍服务",0xfff0eafd,0xff7759ac,
+                            connected || authorized ? this::settings : this::permission),
+                    connected ? "已连接" : state==GuardState.WAITING ? "连接中" :
+                    authorized ? "去重新连接" : "去开启",connected ? MUTED : GREEN);
+            if (!connected) {
+                String help = authorized ? "系统开关已开，但服务未连接。点上方「去重新连接」，将「先学一下」关闭再打开。" :
+                        fallback ? "无障碍未开启，正在用使用情况访问检测应用。" :
+                        "从原图标打开时还不会弹题。请开启无障碍服务，或在下方设置断开后继续弹题。";
+                hint(a,state==GuardState.WAITING ? "正在等待系统连接…" : help,!fallback && state!=GuardState.WAITING);
+            }
+            u.line(a,65);
+            boolean enabled=Store.backup(this);
+            boolean ready=enabled && Backup.ready(this);
+            boolean independent=Store.independent(this);
+            String mode=!enabled ? "去开启" : !ready ? "补全权限" :
+                    !independent ? "仅限已授权" : connected ? "已开启" : !fallback ? "重新启动" :
+                    state==GuardState.LIMITED ? "检查设置" : state==GuardState.BACKUP ? "已生效" : "检测中";
+            value(row(a,"dot","断开后继续弹题",MINT,GREEN,this::backupOptions),mode,
+                    ready && independent && (connected || fallback) ? MUTED : GREEN);
+            if (fallback) hint(a,GuardStatusService.backupDetail(),state==GuardState.LIMITED);
         }
-        if (interrupted || state==GuardState.WAITING || backup || paused || checking) {
-            TextView tip = u.add(a,u.text(paused ? "守护已关，打开应用无需学习。名单、权限设置和学习记录会保留。" :
-                    limited ? "还没检测到应用切换，备用守护可能未生效。点这里重新检测。" :
-                    checking ? "无障碍暂时断开，正在检查备用守护能否识别应用切换。" :
-                    backup ? GuardStatusService.backupDetail() : state == GuardState.DETACHED ?
-                    "系统开关已开启，但服务已断开。可启用备用守护，或前往设置重开无障碍。" : interrupted ?
-                    "系统已关闭无障碍服务。名单和规则已保留，点上方「恢复守护」即可重新授权。" :
-                    "正在确认系统连接，名单和学习规则已保留。",13,MUTED,false),0);
-            tip.setPadding(u.d(16),0,u.d(16),u.d(15));tip.setLineSpacing(u.d(3),1);
-            if (!paused) u.tap(tip,Color.TRANSPARENT,18,backup || limited || checking ? this::backupOptions : this::permission);
-        }
-
         section(body,"学习规则");
         LinearLayout b = card(body);
         value(row(b,"book","学习内容",0xffe3f1ff,0xff3971aa,this::chooseTopic), Store.TOPICS[Store.topic(this)],MUTED);
@@ -279,11 +262,19 @@ public final class MainActivity extends Activity {
             u.line(b,65);
         }
         int min = Store.minutes(this);
-        value(row(b,"time","学习频率",0xfffce7e4,0xffc05847,this::chooseMinutes),min==0 ? "仅重新启动" : min<0 ? "每次切回" : min+" 分钟后",MUTED);
-        if (!selected.isEmpty()) {
-            u.line(b,65);
-            value(row(b,"book","先学再开",MINT,GREEN,this::pinShortcut),"添加桌面入口",GREEN);
-        }
+        value(row(b,"time","免测时长",0xfffce7e4,0xffc05847,this::chooseMinutes),min+" 分钟",MUTED);
+        section(body,"后台运行");
+        LinearLayout background = card(body);
+        boolean notifications=Backup.notices(this);
+        boolean show=Store.showStatus(this);
+        toggle(background,"在通知栏显示状态", !notifications ? "需要系统通知权限" :
+                statusRunning ? "可从通知栏暂停自动弹题" : "自动检测运行时显示",show && notifications,
+                this::changeNotification);
+        u.line(background,16);
+        toggle(background,"从最近任务中隐藏", "避免上划清理导致检测中断",Store.closeOnLeave(this),
+                on->{Store.closeOnLeave(this,on);home();});
+        u.line(background,16);
+        value(row(background,"info","后台耗电设置",0xffe3f1ff,0xff3971aa,this::appDetails),"打开应用信息",GREEN);
         String version;
         try { version = getPackageManager().getPackageInfo(getPackageName(),0).versionName; }
         catch (android.content.pm.PackageManager.NameNotFoundException unavailable) { version = ""; }
@@ -292,16 +283,38 @@ public final class MainActivity extends Activity {
         u.line(more,65);
         value(row(more,"info","关于先学一下",0xffe3f1ff,0xff3971aa,this::about),"项目主页",MUTED);
         LinearLayout bottom = u.footer(page);
-        if (active) {
+        if (!paused && (state==GuardState.ACTIVE || fallback)) {
             LinearLayout actions = u.add(bottom,u.row(),0);
-            TextView practice = u.fit(actions,u.pad(u.center(u.text("开始练习",16,GREEN,true)),17,14));
+            TextView practice = u.fit(actions,u.pad(u.center(u.text("自由练习",16,GREEN,true)),17,14));
             practice.setMinHeight(u.d(56));
             u.tap(practice,MINT,19,()->practice(false));
             u.gap(actions,10);
-            u.flex(actions,u.button("关闭页面，继续守护",this::closePage));
-        } else u.add(bottom,u.button("开始练习",()->practice(false)),0);
+            u.flex(actions,u.button("回到桌面",()->{
+                try { startActivity(VideoLessonActivity.homeIntent()); }
+                catch (ActivityNotFoundException | SecurityException ignored) { /* Close this page. */ }
+                closePage();
+            }));
+        } else u.add(bottom,u.button("自由练习",()->practice(false)),0);
     }
 
+    private void hint(LinearLayout parent,String message,boolean warning) {
+        TextView note=u.add(parent,u.text(message,13,warning ? 0xff855217 : MUTED,false),0);
+        note.setPadding(u.d(16),0,u.d(16),u.d(14));
+        note.setLineSpacing(u.d(3),1);
+    }
+
+    private void toggle(LinearLayout parent,String name,String detail,boolean on,java.util.function.Consumer<Boolean> change) {
+        LinearLayout item = u.add(parent,u.pad(u.row(),16,12),0);
+        LinearLayout labels=u.flex(item,u.col());
+        u.add(labels,u.text(name,16,INK,true),0);
+        u.add(labels,u.text(detail,13,MUTED,false),4);
+        Switch button=u.fit(item,new Switch(this));
+        button.setMinHeight(u.d(44));
+        button.setContentDescription(name);
+        button.setChecked(on);
+        button.setOnCheckedChangeListener((v,checked)->change.accept(checked));
+        u.tap(item,Color.TRANSPARENT,18,button::toggle);
+    }
     private void preserveHomePosition(ScrollView scroll) {
         // Several state changes can rebuild Home before the next frame. Only a
         // laid-out Home can replace the saved offset, never an interim empty view.
@@ -365,7 +378,6 @@ public final class MainActivity extends Activity {
         new AppPicker(u,page,()->{
             if (current != Page.APPS) return;
             home();
-            if (Store.enabled(this) && !Store.targets(this).isEmpty() && state != GuardState.ACTIVE && !GuardStatusService.usingBackup() && state != GuardState.WAITING) permission();
         });
     }
     private void header(LinearLayout page,String title) {
@@ -448,51 +460,11 @@ public final class MainActivity extends Activity {
     }
 
     private void permission() {
-        boolean connected = GateService.connected();
-        boolean waiting = !connected && Boolean.TRUE.equals(GateService.authorized(this));
-        if (!Store.enabled(this)) {
-            Sheet paused=new Sheet("应用守护已关闭","打开首页的应用守护总开关即可恢复拦截。你也可以单独管理系统的无障碍授权。");
-            paused.action("恢复应用守护",()->{Store.enable(this,true);home();},true);
-            paused.action("系统无障碍设置",this::settings,false);
-            paused.action("系统拒绝授权？",this::restrictedSettings,false);
-            paused.show();
-            return;
-        }
-        if (waiting) {
-            boolean backup=GuardStatusService.usingBackup();
-            Sheet waitingSheet = new Sheet(backup ? "备用守护中" : "恢复应用守护",
-                    backup ? "正在使用备用检测。主服务恢复连接后自动切回。点「管理备用守护」查看检测结果。" :
-                    "无障碍已授权，系统还没有连接。设置备用守护后，再次打开本应用便可接替。也可以在系统设置中关闭再开启本服务。");
-            waitingSheet.action(backup ? "管理备用守护" : "设置备用守护",this::backupOptions,true);
-            waitingSheet.action("暂停守护",()->{ Store.enable(this,false); home(); },false);
-            waitingSheet.action("系统无障碍设置",this::settings,false);
-            waitingSheet.action("系统拒绝授权？",this::restrictedSettings,false);
-            waitingSheet.show();
-            return;
-        }
-        if (!connected && (state==GuardState.INTERRUPTED || state==GuardState.UNKNOWN)) {
-            Sheet retry = new Sheet("恢复应用守护",
-                "选中的应用和学习规则已保留。请在系统无障碍设置中检查「先学一下」的开关。服务只在本机识别前台应用，不读取屏幕内容。\n\n关闭页面时请用首页的「关闭页面，继续守护」或返回键。部分手机上划清理任务会关闭无障碍服务。");
-            retry.action("前往无障碍设置",this::settings,true);
-            retry.action("系统拒绝授权？",this::restrictedSettings,false);
-            retry.action("查看后台运行设置",this::backgroundHelp,false);
-            retry.show();
-            return;
-        }
-        Sheet sheet = new Sheet(connected ? "管理应用守护" : "开启应用守护",
-            "打开所选应用时，无障碍服务识别前台应用并显示学习卡。可随时返回桌面。不读取屏幕内容。学习和守护离线运行，仅手动更新时联网。守护时默认使用前台服务，常驻通知可单独关闭。"
-            + (connected ? "\n\n暂停守护会保留学习记录。也可在系统设置里关闭服务。"
-                : "\n\n在系统的无障碍设置里找到「先学一下」，打开服务开关。部分手机将它放在「已下载的应用」中。"));
-        if (connected) {
-            boolean on = Store.enabled(this);
-            sheet.action(on?"暂停守护":"恢复守护",()->{ Store.enable(this,!on); home(); },true);
-            sheet.action("查看后台运行设置",this::backgroundHelp,false);
-            sheet.action("系统无障碍设置",this::settings,false);
-        } else {
-            sheet.action("同意并前往设置",()->{Store.enable(this,true);settings();},true);
-            sheet.action("系统拒绝授权？",this::restrictedSettings,false);
-            sheet.action("暂不开启",()->{},false);
-        }
+        Sheet sheet = new Sheet("开启无障碍服务",
+                "用于识别你打开的应用并弹出学习页。只在本机处理，不读取屏幕内容。"
+                +"\n\n在系统设置中找到「先学一下」并打开开关。部分手机将它放在「已下载的应用」里。");
+        sheet.action("前往无障碍设置",this::settings,true);
+        sheet.action("系统不允许开启？",this::restrictedSettings,false);
         sheet.show();
     }
     private void restrictedSettings() {
@@ -518,58 +490,45 @@ public final class MainActivity extends Activity {
     }
     private void backupOptions() {
         boolean usage=Backup.usage(this), overlay=Backup.overlay(this), notices=Backup.notices(this);
-        boolean enabled=Store.backup(this);
+        boolean enabled=Store.backup(this), independent=Store.independent(this);
+        boolean running=GuardStatusService.usingBackup();
         boolean ready=usage && overlay && notices;
-        Sheet sheet=new Sheet("备用守护",
-                "系统开关仍开着、无障碍却断开时，重新打开「先学一下」即可接替。主服务恢复后自动切回。"
-                +"\n\n仅在接替时查看近期应用切换，不保存使用历史。备用守护会用悬浮窗显示学习页，可能稍有延迟并增加耗电。已授权悬浮窗时，主守护也会用它遮住状态栏背后的画面。若系统显示应用列表，请选择「先学一下」。"
-                +"\n\n使用情况访问　"+(usage?"已允许":"待允许")
-                +"\n悬浮窗　　　　　"+(overlay?"已允许":"待允许")
-                +"\n常驻通知　　　　"+(notices && Store.showStatus(this)?"已开启":"待开启"));
-        if (!usage) sheet.action("允许使用情况访问",()->grantBackup(Settings.ACTION_USAGE_ACCESS_SETTINGS),true);
-        if (!overlay) sheet.action("允许显示在其他应用上层",()->grantBackup(Settings.ACTION_MANAGE_OVERLAY_PERMISSION),usage);
-        if (!notices) sheet.action("允许常驻通知",()->{
-            configuringBackup=true;
-            if (getSystemService(android.app.NotificationManager.class).areNotificationsEnabled()) {
-                try {
-                    systemPage(new Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
-                            .putExtra(Settings.EXTRA_APP_PACKAGE,getPackageName())
-                            .putExtra(Settings.EXTRA_CHANNEL_ID,GuardStatusService.CHANNEL));
-                } catch (ActivityNotFoundException e) { requestNotices(); }
-            } else requestNotices();
-        },usage && overlay);
-        if (ready && (!enabled || !Store.showStatus(this) || (!GateService.connected() && !GuardStatusService.usingBackup())))
-            sheet.action(enabled && Store.showStatus(this) ? "重新启动备用守护" : "开启备用守护和常驻通知",()->{
-                Store.backup(this,true);
-                home();
-            },true);
-        if (enabled && ready && GuardStatusService.usingBackup()) {
-            u.add(sheet.body,u.text(GuardStatusService.backupDetail(),14,INK,true),12);
-            u.add(sheet.body,u.text("重启检测会结束本次免测。下次打开所选应用时将重新验证，学习进度和错题不变。",14,MUTED,false),6);
-            sheet.action("重启检测并结束免测",()->{ GuardStatusService.retryBackup(this); home(); },true);
+        Sheet sheet=new Sheet("断开后继续弹题",
+                "无障碍断开或关闭后，改用「使用情况访问」识别应用，用悬浮窗弹题。无障碍恢复后自动切回。"
+                +"\n\n需要在通知栏显示状态，弹题可能稍慢且更耗电。仅在本机检测，不保存使用历史。"
+                +(enabled && !independent ? "\n\n目前仅在无障碍开关仍开启时生效。" : ""));
+        if (!ready) {
+            requirement(sheet.body,"使用情况访问", usage);
+            requirement(sheet.body,"悬浮窗", overlay);
+            requirement(sheet.body,"通知权限", notices);
         }
-        if (enabled) sheet.action("关闭备用守护",()->{Store.backup(this,false);home();},false);
-        if (enabled && ready) sheet.action("管理系统权限",()->{
-            systemPage(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                    android.net.Uri.parse("package:"+getPackageName())));
-        },false);
-        if (!enabled) sheet.action("暂不开启",()->{},false);
+        if (!usage) {
+            sheet.action("允许使用情况访问",()->grantBackup(Settings.ACTION_USAGE_ACCESS_SETTINGS),true);
+        } else if (!overlay) {
+            sheet.action("允许显示悬浮窗",()->grantBackup(Settings.ACTION_MANAGE_OVERLAY_PERMISSION),true);
+        } else if (!notices) {
+            sheet.action("允许通知",()->{configuringBackup=true;requestNotices();},true);
+        } else if (!independent || !Store.showStatus(this) || (!GateService.connected() && !running)) {
+            String action=!Store.showStatus(this) ? "开启通知并继续弹题" : independent ?
+                    "重新启动检测" : enabled ? "无障碍关闭时也继续弹题" : "允许并开启";
+            sheet.action(action,()->{Store.backup(this,true,true);home();},true);
+        }
+        if (running) {
+            u.add(sheet.body,u.text(GuardStatusService.backupDetail(),14,INK,false),12);
+            sheet.action("下次打开时重新出题",()->{GuardStatusService.retryBackup(this);home();},independent && ready);
+        }
+        if (enabled) sheet.action("关闭此功能",()->{Store.backup(this,false,false);home();},false);
         sheet.show();
     }
-    private void recentChoice() {
-        Sheet sheet = new Sheet("防误清理",
-                "部分手机上划任务卡会中断守护。开启后，守护期间所有页面都会从最近任务中隐藏。可从桌面或通知重新进入，未完成的练习和编辑会尽量保留。\n\n如需停止学习拦截，点「无障碍服务」里的「暂停守护」，或从通知栏暂停。");
-        boolean on = Store.closeOnLeave(this);
-        sheet.action(on ? "关闭防误清理，保留任务卡" : "开启防误清理",()->{
-            Store.closeOnLeave(this,!on);
-            home();
-        },true);
-        sheet.action("保持现状",()->{},false);
-        sheet.show();
+
+    private void requirement(LinearLayout box,String name,boolean granted) {
+        LinearLayout line=u.add(box,u.pad(u.row(),0,8),0);
+        u.flex(line,u.text(name,15,INK,true));
+        u.fit(line,u.text(granted ? "已允许" : "待开启",14,granted ? GREEN : MUTED,false));
     }
     private void about() {
         Sheet sheet = new Sheet("先学一下 · StepLearn",
-                "守护名单、学习进度和错题只保存在这台设备上。学习和守护无需网络。可选的备用守护只在无障碍已授权但未连接时检测近期前台切换，不保存使用历史。\n\n仅在你主动检查或下载更新时，应用才会访问发布站点和备用下载源。请求不附带应用名单、学习记录和设备标识。安装前会核验安装包和签名，最后由你在系统界面确认。");
+                "应用名单、学习进度和错题仅保存在本机。学习和自动弹题无需网络。开启「断开后继续弹题」后，无障碍未连接或关闭时会检查近期应用切换，不保存使用历史。\n\n仅在你主动检查或下载更新时，应用才会访问发布站点和备用下载源。请求不附带应用名单、学习记录和设备标识。安装前会核验安装包和签名，最后由你在系统界面确认。");
         sheet.action("打开项目主页",()->{
             try { systemPage(new Intent(Intent.ACTION_VIEW,android.net.Uri.parse(UpdateSources.home()))); }
             catch (ActivityNotFoundException ex) {
@@ -584,24 +543,28 @@ public final class MainActivity extends Activity {
         applyRecentTaskChoice();
         startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
     }
-    private void statusOptions() {
-        boolean notifications = getSystemService(android.app.NotificationManager.class).areNotificationsEnabled();
-        boolean enabled = Store.showStatus(this);
-        Sheet sheet = new Sheet("常驻通知",
-                "守护期间使用前台服务，通知栏可查看状态、暂停守护。建议在 ColorOS 上开启。关闭常驻通知也会停用备用守护。后台运行可能增加少量耗电。"
-                + (notifications ? "" : "\n\n系统尚未允许通知，允许后可在通知栏查看状态。"));
-        if (!notifications || !enabled || !GuardStatusService.running()) {
-            sheet.action(!notifications ? "允许通知" : "开启常驻通知",()->{
-                Store.showStatus(this,true);
-                if (!notifications) requestNotices();
-                home();
-            },true);
+    private void changeNotification(boolean enabled) {
+        if (!enabled && Store.backup(this)) {
+            home();
+            Sheet sheet = new Sheet("关闭通知？","关闭后，无障碍断开时将无法自动弹题。已连接的无障碍服务不受影响。");
+            sheet.action("关闭通知",()->{Store.showStatus(this,false);home();},true);
+            sheet.action("保留通知",()->{},false);
+            sheet.show();
+            return;
         }
-        if (enabled) sheet.action("关闭常驻通知",()->{Store.showStatus(this,false);home();},false);
-        sheet.action("查看后台运行设置",this::backgroundHelp,false);
-        sheet.show();
+        Store.showStatus(this,enabled);
+        if (enabled && !Backup.notices(this)) requestNotices();
+        home();
     }
     private void requestNotices() {
+        if (getSystemService(android.app.NotificationManager.class).areNotificationsEnabled()) {
+            try {
+                systemPage(new Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                        .putExtra(Settings.EXTRA_APP_PACKAGE,getPackageName())
+                        .putExtra(Settings.EXTRA_CHANNEL_ID,GuardStatusService.CHANNEL));
+                return;
+            } catch (ActivityNotFoundException | SecurityException ignored) { /* Use app notification settings. */ }
+        }
         if (Build.VERSION.SDK_INT>=33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
                 != android.content.pm.PackageManager.PERMISSION_GRANTED
                 && !getPreferences(MODE_PRIVATE).getBoolean("asked",false)) {
@@ -612,16 +575,12 @@ public final class MainActivity extends Activity {
         try {
             systemPage(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
                     .putExtra(Settings.EXTRA_APP_PACKAGE,getPackageName()));
-        } catch (ActivityNotFoundException unavailable) { backgroundHelp(); }
+        } catch (ActivityNotFoundException | SecurityException unavailable) { appDetails(); }
     }
-    private void backgroundHelp() {
-        Sheet help = new Sheet("关闭页面后继续守护","请在首页用「关闭页面，继续守护」或返回键退出。若清理后台后守护中断，可在应用详情的耗电管理中允许后台运行，或在最近任务中锁定「先学一下」。\n\n这些设置可能增加耗电。若系统开关已开但未连接，可配置备用守护。主动关闭无障碍会同时停止两种守护。");
-        help.action("打开应用详情",()->{
-            try { systemPage(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                    android.net.Uri.parse("package:"+getPackageName()))); }
-            catch (ActivityNotFoundException ex) { startActivity(new Intent(Settings.ACTION_SETTINGS)); }
-        },true);
-        help.show();
+    private void appDetails() {
+        try { systemPage(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                android.net.Uri.parse("package:"+getPackageName()))); }
+        catch (ActivityNotFoundException | SecurityException ex) { startActivity(new Intent(Settings.ACTION_SETTINGS)); }
     }
     private void settings() {
         try {
@@ -639,10 +598,6 @@ public final class MainActivity extends Activity {
             int value = values[i]; boolean chosen = active==value;
             LinearLayout option = u.add(sheet.body,u.pad(u.row(),16,14),6);
             u.flex(option,u.text(labels[i],16,chosen ? GREEN : INK,chosen));
-            if ("minutes".equals(key) && value==Visits.DEFAULT_RULE) {
-                u.fit(option,u.text("默认",13,chosen ? GREEN : MUTED,true));
-                u.gap(option,8);
-            }
             if (chosen) u.glyph(option,"check",GREEN,23);
             option.setSelected(chosen);option.setMinimumHeight(u.d(53));
             u.tap(option,chosen ? MINT : BG,16,()->{ Store.set(this,key,value);sheet.dialog.dismiss();home(); });
@@ -686,21 +641,32 @@ public final class MainActivity extends Activity {
                 new String[]{"1 个","3 个","5 个","10 个"},new int[]{1,3,5,10},Store.count(this));
     }
     private void pinShortcut() {
-        Sheet sheet = new Sheet("先学再开","首次添加后，请把新入口拖到习惯的位置。系统原图标不会被替换。守护开启时，点带书本角标的入口会先测验。关闭守护或取消选择该应用后，此入口会恢复应用图案，点击直接打开。桌面可能保留快捷方式角标。");
+        Sheet sheet = new Sheet("先学再开","从原图标打开，视频可能先响一下。点「先学习」或用带书本角标的桌面图标，答完题才启动应用。免测期内直接打开。"
+                +"\n\n添加后，把「先学·应用名」拖到常用位置即可。");
         for (String pkg : new TreeSet<>(Store.targets(this))) {
-            LinearLayout item = u.add(sheet.body,u.pad(u.row(),14,10),8);
-            u.add(item,u.appIcon(pkg),34,34,0,0);
-            u.gap(item,12);
-            u.flex(item,u.text(Store.label(this,pkg),16,INK,true));
-            u.fit(item,u.text("添加",15,GREEN,true));
-            u.tap(item,BG,16,()->{sheet.dialog.dismiss(); StudyShortcut.pin(this,pkg);});
+            LinearLayout item = u.add(sheet.body,u.pad(u.row(),10,8),8);
+            item.setBackground(u.box(BG,16));
+            u.add(item,u.appIcon(pkg),32,32,0,0);
+            u.gap(item,8);
+            String name=Store.label(this,pkg);
+            u.flex(item,u.text(name,15,INK,true));
+            TextView launch=u.fit(item,u.pad(u.center(u.text("先学习",14,GREEN,true)),9,10));
+            launch.setMinHeight(u.d(44));
+            launch.setContentDescription("先学习再打开"+name);
+            u.tap(launch,Color.TRANSPARENT,14,()->{
+                sheet.dialog.dismiss();
+                startActivity(StudyShortcut.openIntent(this,pkg));
+            });
+            TextView pin=u.fit(item,u.pad(u.center(u.text("添加图标",14,GREEN,true)),10,10));
+            pin.setMinHeight(u.d(44));
+            pin.setContentDescription("添加"+name+"的桌面图标");
+            u.tap(pin,MINT,14,()->{sheet.dialog.dismiss(); StudyShortcut.pin(this,pkg);});
         }
         sheet.show();
     }
-
     private void chooseMinutes() {
-        options("学习频率","默认仅在识别到应用重新启动时学习。通过后切后台、换应用或切小窗都不重测。系统未报告关闭时，可能沿用上次通过状态。","minutes",
-             new String[]{"仅重新启动时学习","每次切回都要学","5 分钟内免测","15 分钟内免测","30 分钟内免测","60 分钟内免测"},
-             new int[]{Visits.SESSION,Visits.EVERY_ENTRY,5,15,30,60},Store.minutes(this));
+        options("免测时长","通过后，在这段时间内重新启动同一应用也免测。到期后，下次重新启动才出题。切回后台应用或小窗不重测。","minutes",
+             new String[]{"5 分钟","15 分钟","30 分钟","60 分钟"},
+             new int[]{5,15,30,60},Store.minutes(this));
     }
 }

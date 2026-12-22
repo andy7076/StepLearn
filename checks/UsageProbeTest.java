@@ -40,6 +40,17 @@ public final class UsageProbeTest {
     }
 
     public static void main(String[] args) {
+        UsageTransition local = new UsageTransition(java.util.Set.of("player"));
+        local.local(10,true,"cn.step.learn.MainActivity");
+        assert local.finish(50).lastResume < 0;
+        local.event(100,true,"player","Video");
+        expect(local,110,"player",false);
+        local.event(120,false,"player","Video");
+        local.local(130,true,".VideoLessonActivity");
+        expect(local,800,"player",false);
+        local.local(900,true,"cn.step.learn.MainActivity");
+        UsageTransition.Result away = local.finish(1000);
+        assert away.target==null && away.lastResume==100;
         cancelVideoLesson();
         UsageTransition s = new UsageTransition(new HashSet<>(Arrays.asList("a","b")));
         s.event(2, true, "other", "X");

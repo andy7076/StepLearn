@@ -38,7 +38,7 @@ final class Store {
     }
 
     static Set<String> targets(Context c) { return new HashSet<>(prefs(c).getStringSet("targets", Collections.emptySet())); }
-    static int minutes(Context c) { return prefs(c).getInt("minutes", Visits.DEFAULT_RULE); }
+    static int minutes(Context c) { return Visits.minutes(prefs(c).getInt("minutes",Visits.DEFAULT_MINUTES)); }
     static int count(Context c) { return prefs(c).getInt("count", 3); }
     static int topic(Context c) { return prefs(c).getInt("topic", 0); }
     static boolean enabled(Context c) { return prefs(c).getBoolean("enabled", true); }
@@ -57,8 +57,11 @@ final class Store {
         GuardStatusService.sync(c);
     }
     static boolean backup(Context c) { return prefs(c).getBoolean("backup",false); }
-    static void backup(Context c, boolean enabled) {
-        SharedPreferences.Editor update=prefs(c).edit().putBoolean("backup",enabled);
+    // Existing users only consented to fallback while accessibility was authorized.
+    static boolean independent(Context c) { return prefs(c).getBoolean("independentBackup",false); }
+    static void backup(Context c, boolean enabled, boolean independent) {
+        SharedPreferences.Editor update=prefs(c).edit().putBoolean("backup",enabled)
+                .putBoolean("independentBackup",enabled && independent);
         if (enabled) update.putBoolean("showStatus",true);
         update.apply();
         GuardStatusService.sync(c);
@@ -76,7 +79,9 @@ final class Store {
         try { return Settings.Global.getInt(c.getContentResolver(), Settings.Global.BOOT_COUNT, -1); }
         catch (SecurityException e) { return -1; }
     }
-    static void rememberPass(Context c, String pkg, long expiry) {
+    static void rememberPass(Context c, String pkg, long now) {
+        Visits.current.pass(pkg);
+        long expiry = now + minutes(c)*60_000L;
         int nowBoot = boot(c);
         if (nowBoot < 0) return;
         SharedPreferences p = prefs(c);
@@ -84,15 +89,11 @@ final class Store {
         if (p.getInt("boot",-1) != nowBoot) clearPasses(p,e,Collections.emptySet());
         e.putLong(PASS + pkg,expiry).putInt("boot",nowBoot).apply();
     }
-    static void restorePasses(Context c, Map<String,Long> result, Set<String> selected, int minutes) {
-        if (minutes <= 0 || selected.isEmpty()) return;
+    static long expiry(Context c, String pkg, long now) {
         SharedPreferences p = prefs(c);
-        int current = boot(c), saved = p.getInt("boot",-1);
-        long now = android.os.SystemClock.elapsedRealtime();
-        for (String pkg : selected) {
-            long deadline = p.getLong(PASS+pkg,0);
-            if (GuardState.validPass(saved,current,minutes,now,deadline)) result.put(pkg,deadline);
-        }
+        long deadline = p.getLong(PASS+pkg,0);
+        if (deadline<=now) return 0;
+        return GuardState.validPass(p.getInt("boot",-1),boot(c),minutes(c),now,deadline) ? deadline : 0;
     }
     private static void clearPasses(SharedPreferences p, SharedPreferences.Editor e, Set<String> keep) {
         for (String key : p.getAll().keySet())
@@ -129,7 +130,7 @@ final class Store {
         SharedPreferences p = prefs(c);
         SharedPreferences.Editor e = p.edit().putInt(name, value);
         if ("minutes".equals(name) && value != minutes(c)) {
-            Visits.current.clear();
+            // The new duration applies from the next quiz. Keep existing visits.
             clearPasses(p,e,Collections.emptySet());
         }
         e.apply();

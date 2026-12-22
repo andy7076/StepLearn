@@ -1,6 +1,6 @@
 <resources>
     <string name="app_name">先学一下</string>
-    <string name="service_description">识别你选中的应用何时进入前台，显示学习和测验。答对后可继续使用，或随时返回桌面。只在本机处理窗口所属应用等事件信息，不读取屏幕内容。学习和守护离线运行，手动检查更新时联网。关闭此服务即可停止守护。</string>
+    <string name="service_description">识别你选中的应用何时进入前台，显示学习和测验。答对后可继续使用，或随时返回桌面。只在本机处理窗口所属应用等事件信息，不读取屏幕内容。学习和自动弹题离线运行，手动检查更新时联网。关闭此服务会停止无障碍检测。如已开启「断开后继续弹题」，关闭首页的「打开应用前先学习」即可停止自动弹题。</string>
     <color name="yellow">#FFDC72</color>
     <style name="Theme.Step" parent="android:style/Theme.Material.Light.NoActionBar">
         <item name="android:fontFamily">sans</item>

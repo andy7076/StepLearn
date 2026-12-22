@@ -4,38 +4,47 @@ import java.util.Set;
 
 public final class VisitsTest {
     public static void main(String[] args) {
+        for (int old : new int[]{-1,0,4,999}) assert Visits.minutes(old)==5;
+        for (int saved : new int[]{5,15,30,60}) assert Visits.minutes(saved)==saved;
         Visits visits = new Visits();
-        assert Visits.DEFAULT_RULE == Visits.SESSION && Visits.DEFAULT_RULE == 0;
-        visits.pass("default");
-        assert visits.resume("default", Visits.DEFAULT_RULE, false);
-        assert !visits.resume("default", Visits.DEFAULT_RULE, true);
-        // Seeing the overlay or cancelling it is never a pass.
-        assert !visits.resume("a",0,true);
-        assert !visits.resume("a",0,false);
+        // Seeing or cancelling a lesson never grants access.
+        assert !visits.resume("a",true,10,0);
+        assert !visits.resume("a",false,20,0);
         visits.pass("a");
-        for (int i=0; i<20; i++) assert visits.resume("a",0,false);
-        assert !visits.resume("b",0,false);
-        assert !visits.resume("a",Visits.EVERY_ENTRY,false);
-        assert !visits.resume("a",15,false);
+        long end=300_000L;
+        // Even after expiry, background, multi-window and other apps don't end a visit.
+        for (int i=0; i<20; i++) assert visits.resume("a",false,end+i,end);
+        assert !visits.resume("b",false,end,0);
+        assert !visits.resume("a",true,end+25,end);
+        // The same fixed deadline covers multiple launches. Never extend it.
+        for (int minutes : new int[]{5,15,30,60}) {
+            end=minutes*60_000L;
+            visits.clear();
+            assert visits.resume("a",true,1,end);
+            visits.closed("a");
+            assert visits.resume("a",true,end-1,end);
+            assert visits.resume("a",false,end,end);
+            assert !visits.resume("a",true,end,end);
+        }
         visits.pass("b");
-        assert !visits.resume("a",0,true);
-        assert visits.resume("b",0,false);
         visits.closed("b");
-        assert !visits.resume("b",0,false);
+        assert !visits.resume("b",false,9,0);
         visits.pass("b");
         visits.keep(Set.of("a"));
-        assert !visits.resume("b",0,false);
+        assert !visits.resume("b",false,9,0);
+        // The entrance starts just one visit, even at the deadline.
         visits.handoff("a",200L);
-        assert !visits.consume("b",201L);
-        assert visits.consume("a",210L);
-        assert !visits.consume("a",211L);
+        assert !visits.resume("b",true,201,0);
+        assert visits.resume("a",true,210,200);
+        assert visits.resume("a",false,211,200);
+        assert !visits.resume("a",true,212,200);
         visits.handoff("b",400L);
-        assert !visits.consume("b",8400L);
+        assert !visits.resume("b",true,8400L,0);
         visits.handoff("b",8600L);
         visits.pass("a");
         visits.clear();
-        assert !visits.consume("b",8700L);
-        assert !visits.resume("a",0,false);
-        System.out.println("PASS: app visits, re-entry, package closure, manual pause and shortcut handoff");
+        assert !visits.resume("b",true,8700L,0);
+        assert !visits.resume("a",false,8800L,0);
+        System.out.println("PASS: duration migration, expiry on new launch only, warm visits, cancellation and shortcut handoff");
     }
 }

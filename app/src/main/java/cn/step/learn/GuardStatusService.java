@@ -30,16 +30,35 @@ public final class GuardStatusService extends Service {
     };
     static boolean usingBackup() { return live!=null && live.probe!=null; }
     static boolean running() { return live != null; }
-    private String lastResult;
+    private enum Result { NONE, PENDING, VISIBLE, EXEMPT, UNCONFIRMED }
+    private Result result=Result.NONE;
+    private final Runnable visibilityTimeout=()->{
+        if (result==Result.PENDING) record(Result.UNCONFIRMED);
+    };
+    private void record(Result next) {
+        main.removeCallbacks(visibilityTimeout);
+        result=next;
+        if (next==Result.PENDING) main.postDelayed(visibilityTimeout, 1800);
+        onProbeHealth();
+    }
     static GuardState backupState() {
-        return usingBackup() ? live.probe.health() : GuardState.DETACHED;
+        if (!usingBackup()) return GuardState.DETACHED;
+        GuardState health=live.probe.health();
+        if (health!=GuardState.MONITORING) return health;
+        if (live.result==Result.UNCONFIRMED) return GuardState.LIMITED;
+        return live.result==Result.VISIBLE ? GuardState.BACKUP : health;
     }
     static String backupDetail() {
-        if (backupState()==GuardState.LIMITED)
-            return "未收到近期切换信号。请检查使用情况访问和悬浮窗权限，也可以重新启动检测。";
-        if (backupState()!=GuardState.BACKUP) return "正在检测前台应用切换。";
-        return live.lastResult!=null ? live.lastResult :
-                "已检测到应用切换，暂未检测到守护名单中的应用。点这里可重启检测。";
+        if (!usingBackup()) return "没有在检测应用。";
+        if (live.probe.health()==GuardState.LIMITED) return "读取应用切换失败，正在自动重试。请检查使用情况访问权限。";
+        if (live.probe.health()==GuardState.CHECKING) return "正在等待其他应用的切换信号。请打开名单中的应用测试。";
+        switch (live.result) {
+            case VISIBLE: return "上次打开选中的应用时，已弹出学习页。";
+            case EXEMPT: return "上次打开的应用处于免测期。点「断开后继续弹题」可结束免测。";
+            case PENDING: return "已识别所选应用，正在确认学习页能否显示。";
+            case UNCONFIRMED: return "已识别所选应用，但未确认学习页显示。请检查悬浮窗权限。";
+            default: return "已检测到应用切换，请打开名单中的应用验证拦截。";
+        }
     }
 
     static void retryBackup(Context c) {
@@ -65,6 +84,8 @@ public final class GuardStatusService extends Service {
         if (!needed(c)) {
             if (live != null) live.stopBackup();
             if (live != null || requested) c.stopService(service);
+            // A cancelled foreground-service request may never reach onCreate/onDestroy.
+            requested=false;
         } else if (live != null) {
             live.configure();
         } else if (!requested) {
@@ -109,15 +130,15 @@ public final class GuardStatusService extends Service {
                         if (launch) session.preview(pkg);
                         session.foreground(pkg);
                         if (session!=null && pkg!=null) {
-                            boolean opening = session.showingLesson(() ->
-                                    lastResult = "上次已加载学习页。若没有看到，请检查悬浮窗权限。");
-                            lastResult = opening ? "已请求显示学习页，尚未确认显示。请检查悬浮窗权限。" :
-                                    "上次识别到的应用在免测中。可结束免测并重启检测。";
+                            if (session.showingLesson(() -> record(Result.VISIBLE))) record(Result.PENDING);
+                            else record(session.exempt(pkg) ? Result.EXEMPT : Result.UNCONFIRMED);
                         }
                     },this::unavailable,this::onProbeHealth);
-                    getContentResolver().registerContentObserver(
-                            Settings.Secure.getUriFor(Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES),false,observer);
-                    observing=true;
+                    try {
+                        getContentResolver().registerContentObserver(
+                                Settings.Secure.getUriFor(Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES),false,observer);
+                        observing=true;
+                    } catch (SecurityException denied) { /* Reconcile in validate and onServiceConnected. */ }
                     probe.start();
                     if (probe==null) return;
                     main.postDelayed(validate,3000);
@@ -138,6 +159,7 @@ public final class GuardStatusService extends Service {
 
     private void stopBackup() {
         main.removeCallbacks(validate);
+        main.removeCallbacks(visibilityTimeout);
         if (observing) getContentResolver().unregisterContentObserver(observer);
         observing=false;
         if (probe!=null) probe.stop();
@@ -145,7 +167,7 @@ public final class GuardStatusService extends Service {
         if (session!=null) session.close();
         session=null;
         watched=null;
-        lastResult=null;
+        result=Result.NONE;
     }
 
     private void unavailable() {
@@ -162,21 +184,21 @@ public final class GuardStatusService extends Service {
         PendingIntent pause = PendingIntent.getBroadcast(this,2,new Intent(this,Pause.class),flags);
         int count = Store.targets(this).size();
         NotificationManager manager = getSystemService(NotificationManager.class);
-        NotificationChannel channel = new NotificationChannel(CHANNEL,"应用守护",NotificationManager.IMPORTANCE_LOW);
+        NotificationChannel channel = new NotificationChannel(CHANNEL,"自动弹题",NotificationManager.IMPORTANCE_LOW);
         channel.setShowBadge(false);
-        channel.setDescription("查看守护状态或暂停应用守护");
+        channel.setDescription("查看或暂停打开应用时自动弹题");
         manager.createNotificationChannel(channel);
-        String title = GateService.connected() ? "正在守护 " + count + " 个应用" :
-                backupState()==GuardState.BACKUP ? "备用守护中 · " + count + " 个应用" :
-                backupState()==GuardState.LIMITED ? "备用守护需要检查" : "正在检测备用守护";
+        String title = GateService.connected() ? "打开前先学习 · " + count + " 个应用" :
+                backupState()==GuardState.BACKUP ? "断开后继续弹题 · " + count + " 个应用" :
+                backupState()==GuardState.LIMITED ? "自动弹题需要检查" : "正在检测 · " + count + " 个应用";
         Notification.Builder builder = new Notification.Builder(this,CHANNEL)
                 .setSmallIcon(R.drawable.guard)
                 .setContentTitle(title)
-                .setContentText("点此管理应用守护和学习规则。")
+                .setContentText("点此选择应用或调整学习规则。")
                 .setCategory(Notification.CATEGORY_SERVICE)
                 .setVisibility(Notification.VISIBILITY_PRIVATE)
                 .setShowWhen(false).setContentIntent(open).setOngoing(true).setOnlyAlertOnce(true)
-                .addAction(new Notification.Action.Builder((android.graphics.drawable.Icon)null,"暂停守护",pause).build());
+                .addAction(new Notification.Action.Builder((android.graphics.drawable.Icon)null,"暂停自动弹题",pause).build());
         if (Build.VERSION.SDK_INT>=31)
             builder.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE);
         try {

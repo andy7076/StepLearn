@@ -7,7 +7,7 @@ import android.content.Context;
 import android.os.Process;
 import android.provider.Settings;
 
-/** A fallback is explicitly opted into. Switching off the primary service always stops both. */
+/** An independent fallback needs separate user consent, including on upgrades. */
 final class Backup {
     static boolean usage(Context c) {
         try {
@@ -31,7 +31,8 @@ final class Backup {
     }
     static boolean needed(Context c) {
         if (GateService.connected() || !Store.backup(c) || !Store.enabled(c)) return false;
-        return GuardState.useBackup(false, GateService.authorized(c),true,
-                !Store.targets(c).isEmpty(),true,ready(c));
+        boolean independent=Store.independent(c);
+        return GuardState.useBackup(false, independent ? null : GateService.authorized(c),true,
+                !Store.targets(c).isEmpty(),true,ready(c),independent);
     }
 }

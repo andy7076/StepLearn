@@ -70,18 +70,21 @@ final class StudyShortcut {
         return (study ? "先学·" : "") + Store.label(c,pkg);
     }
 
-    private static ShortcutInfo shortcut(Context c,ShortcutManager manager,String pkg,boolean study)
-            throws PackageManager.NameNotFoundException {
-        Intent open = new Intent(c,StudyLaunchActivity.class)
+    static Intent openIntent(Context c,String pkg) {
+        return new Intent(c,StudyLaunchActivity.class)
                 .setAction(Intent.ACTION_VIEW)
                 .setData(new Uri.Builder().scheme("steplearn").authority("open").appendPath(pkg).build())
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION);
+    }
+
+    private static ShortcutInfo shortcut(Context c,ShortcutManager manager,String pkg,boolean study)
+            throws PackageManager.NameNotFoundException {
         int size = Math.min(manager.getIconMaxWidth(),manager.getIconMaxHeight());
         return new ShortcutInfo.Builder(c,PREFIX + pkg)
                 .setShortLabel(label(c,pkg,study))
                 .setIcon(appIcon(c.getPackageManager().getApplicationIcon(pkg),
                         Math.max(48,Math.min(size,256)),study))
-                .setIntent(open)
+                .setIntent(openIntent(c,pkg))
                 .build();
     }
 
@@ -94,7 +97,7 @@ final class StudyShortcut {
     private static void request(Activity activity, String pkg) {
         try {
             if (pkg == null || !Store.targets(activity).contains(pkg) || !Store.allowed(activity,pkg)) {
-                message(activity,"请先在「选择应用」中添加要守护的应用。");
+                message(activity,"请先在「选择应用」中添加要打开的应用。");
                 return;
             }
             PackageManager pm = activity.getPackageManager();

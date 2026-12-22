@@ -3,7 +3,6 @@ package cn.step.learn;
 import android.app.AppOpsManager;
 import android.app.KeyguardManager;
 import android.app.usage.UsageEvents;
-import android.app.usage.UsageEventsQuery;
 import android.app.usage.UsageStatsManager;
 import android.content.BroadcastReceiver;
 import android.content.Context;
@@ -25,7 +24,7 @@ import java.util.function.BiConsumer;
 
 /** Optional foreground-service fallback. Start, stop and callbacks run on the main thread. */
 final class UsageProbe {
-    private static final int POLL_MS = 450;
+    private static final int POLL_MS = 350;
     private final Context context;
     private final Set<String> targets;
     private final BiConsumer<String, Boolean> foreground;
@@ -170,7 +169,8 @@ final class UsageProbe {
         long lastQuery;
         final long started = SystemClock.elapsedRealtime();
         long heartbeat = started;
-        boolean observed;
+        int failures;
+        long lastSeen=-1, fastUntil;
 
         Poller(long since) {
             this.since = since;
@@ -200,25 +200,16 @@ final class UsageProbe {
             long from = now - 8_000;
             if (since <= now) from = Math.max(from, since);
             lastQuery = now;
-            // Some OEMs return an empty filtered stream despite granting access.
-            // Use the same short, overlapping time window with the legacy API.
-            UsageEvents events = null;
-            if (Build.VERSION.SDK_INT >= 35) {
-                try {
-                    events = usage.queryEvents(new UsageEventsQuery.Builder(from, now + 1)
-                            .setEventTypes(UsageEvents.Event.ACTIVITY_RESUMED, UsageEvents.Event.ACTIVITY_PAUSED)
-                            .build());
-                } catch (RuntimeException unsupported) { /* use the unfiltered overload */ }
-            }
-            if (events == null || !events.hasNextEvent()) events = usage.queryEvents(from,now+1);
+            // A nonempty filtered result can still omit third-party activities.
+            // Use one short, unfiltered window and keep only lifecycle transitions.
+            UsageEvents events = usage.queryEvents(from,now+1);
             if (events == null) return null;
             UsageEvents.Event e = new UsageEvents.Event();
             while (events.getNextEvent(e)) {
                 int type = e.getEventType();
                 if (type == UsageEvents.Event.ACTIVITY_RESUMED || type == UsageEvents.Event.ACTIVITY_PAUSED) {
-                    if (context.getPackageName().equals(e.getPackageName())
-                            && VideoLessonActivity.class.getName().equals(e.getClassName())) {
-                        state.videoLesson(e.getTimeStamp(),type == UsageEvents.Event.ACTIVITY_RESUMED);
+                    if (context.getPackageName().equals(e.getPackageName())) {
+                        state.local(e.getTimeStamp(),type == UsageEvents.Event.ACTIVITY_RESUMED,e.getClassName());
                         continue;
                     }
                     state.event(e.getTimeStamp(), type == UsageEvents.Event.ACTIVITY_RESUMED,
@@ -230,19 +221,30 @@ final class UsageProbe {
 
         private void completed(UsageTransition.Result result) {
             if (poller != this) return;
+            heartbeat = SystemClock.elapsedRealtime();
             if (!unlocked()) {
                 suspend();
             } else if (result == null) {
-                stop();
-                failed.run();
+                if (!Backup.ready(context)) {
+                    stop();
+                    failed.run();
+                    return;
+                }
+                // A single busy system service must not silently stop detection.
+                report(GuardState.LIMITED);
+                failures = Math.min(4, failures+1);
+                if (poller == this) worker.postDelayed(this, POLL_MS << (failures-1));
             } else {
-                heartbeat = SystemClock.elapsedRealtime();
-                if (result.lastResume >= 0) observed = true;
-                report(observed ? GuardState.BACKUP :
-                        heartbeat-started > 4500 ? GuardState.LIMITED : GuardState.CHECKING);
+                failures=0;
+                if (result.lastResume != lastSeen) {
+                    lastSeen = result.lastResume;
+                    fastUntil = heartbeat + 2200;
+                }
+                report(lastSeen >= 0 ? GuardState.MONITORING : GuardState.CHECKING);
                 if (result.reentered) publish(null,false);
                 if (poller == this) publish(result.target,result.launched);
-                if (poller == this) worker.postDelayed(this, POLL_MS);
+                // Poll briefly at higher frequency after a switch, e.g. while on Home.
+                if (poller == this) worker.postDelayed(this, result.target==null && heartbeat < fastUntil ? 120 : POLL_MS);
             }
         }
     }

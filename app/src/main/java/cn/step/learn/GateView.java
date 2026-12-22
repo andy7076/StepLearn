@@ -27,6 +27,7 @@ final class GateView extends FrameLayout {
     private TextView audioStatus;
     private TextView exitStatus;
     private Runnable unregisterBack;
+    private Runnable visible;
     private boolean closed;
     private int version;
     private Paint barPaint;
@@ -99,6 +100,24 @@ final class GateView extends FrameLayout {
         if (!closed && exitStatus != null) exitStatus.setVisibility(VISIBLE);
     }
 
+    void whenVisible(Runnable callback) {
+        visible = callback;
+        post(this::confirmVisible);
+    }
+
+    @Override public void onWindowFocusChanged(boolean focused) {
+        super.onWindowFocusChanged(focused);
+        if (focused && visible != null) post(this::confirmVisible);
+    }
+
+    private void confirmVisible() {
+        if (visible==null || closed || !isShown() || !hasWindowFocus()
+                || getWindowVisibility()!=VISIBLE || getWidth()==0 || getHeight()==0) return;
+        Runnable callback = visible;
+        visible = null;
+        callback.run();
+    }
+
     @Override protected void onDetachedFromWindow() {
         if (focus != null) focus.close();
         audio.stop();
@@ -121,6 +140,7 @@ final class GateView extends FrameLayout {
 
     void dispose(boolean leavingApp) {
         closed = true;
+        visible = null;
         audio.close();
         if (focus != null) focus.close(leavingApp);
     }
@@ -337,7 +357,7 @@ final class GateView extends FrameLayout {
         u.add(body,u.center(u.text(summary,15,MUTED,false)),10);
         if (pkg!=null) {
             int min=Store.minutes(getContext());
-            u.add(footer,u.center(u.text(min==0?"切后台或切小窗后可继续使用":min<0?"下次切回应用时重新学习":"通过后 "+min+" 分钟内，该应用免测",14,MUTED,false)),0);
+            u.add(footer,u.center(u.text(min+" 分钟内重新打开该应用免测",14,MUTED,false)),0);
         }
         TextView forward = u.add(footer,u.button(pkg==null ? (review?"返回错题本":"完成练习") : (getContext() instanceof StudyLaunchActivity ? "打开 " : "继续使用 ")+label,action(onPass)),12);
         u.single(forward);

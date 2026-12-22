@@ -15,8 +15,6 @@ import android.util.Log;
 import android.view.WindowManager;
 
 import java.util.Collections;
-import java.util.HashMap;
-import java.util.Map;
 import java.util.Set;
 import java.util.function.LongConsumer;
 
@@ -30,9 +28,7 @@ final class GateSession {
     private final WindowManager windows;
     private final KeyguardManager keyguard;
     private final PowerManager power;
-    private final Map<String, Long> until = new HashMap<>();
     private Set<String> targets;
-    private int minutes;
 
     // An active package without a gate has already passed for this visit.
     private String active;
@@ -64,7 +60,6 @@ final class GateSession {
         keyguard = context.getSystemService(KeyguardManager.class);
         power = context.getSystemService(PowerManager.class);
         reload();
-        Store.restorePasses(context, until, targets, minutes);
         IntentFilter stop = new IntentFilter(Intent.ACTION_PACKAGE_RESTARTED);
         stop.addAction(Intent.ACTION_PACKAGE_REMOVED);
         stop.addDataScheme("package");
@@ -73,12 +68,6 @@ final class GateSession {
 
     void reload() {
         targets = Store.enabled(context) ? Store.targets(context) : Collections.emptySet();
-        int duration = Store.minutes(context);
-        if (duration != minutes) {
-            until.clear();
-            minutes = duration;
-        }
-        until.keySet().retainAll(targets);
         if (active != null && !targets.contains(active)) leave();
     }
 
@@ -90,7 +79,7 @@ final class GateSession {
     // The launch preview can precede an Activity event. A floating view on
     // its own is never sufficient to close or dismiss a lesson.
     void preview(String pkg) {
-        if (minutes == Visits.SESSION && targets.contains(pkg) && !pkg.equals(active)) {
+        if (targets.contains(pkg) && !pkg.equals(active)) {
             starting = pkg;
             startingAt = SystemClock.elapsedRealtime();
         }
@@ -113,30 +102,17 @@ final class GateSession {
         if (!targets.contains(pkg) || !Store.allowed(context, pkg)) return;
         active = pkg;
         long now = SystemClock.elapsedRealtime();
-        if (visits.consume(pkg,now)) {
-            remember();
-            return;
-        }
-        if (visits.resume(pkg,minutes,launch)) return;
-        if (until.getOrDefault(pkg, 0L) > now) return;
-        until.remove(pkg);
+        if (visits.resume(pkg,launch,now,Store.expiry(context,pkg,now))) return;
         show(pkg);
     }
+
+    boolean exempt(String pkg) { return pkg.equals(active) && gate==null; }
 
     boolean showingLesson(Runnable drawn) {
         GateView current = gate;
         if (current == null) return false;
-        // WindowManager.addView returns before the first layout. A pending
-        // attachment is not an exemption. Confirm visible layout separately.
-        current.addOnLayoutChangeListener(new android.view.View.OnLayoutChangeListener() {
-            @Override public void onLayoutChange(android.view.View v,int l,int t,int r,int b,
-                                                 int oldL,int oldT,int oldR,int oldB) {
-                if (gate == current && v.isShown() && r > l && b > t) {
-                    v.removeOnLayoutChangeListener(this);
-                    drawn.run();
-                }
-            }
-        });
+        // A layout alone doesn't mean the user can interact with an overlay.
+        current.whenVisible(drawn);
         return true;
     }
 
@@ -158,7 +134,12 @@ final class GateSession {
             }, 100);
         } else {
             showOverlay();
-            if (backup && video != null) video.start(context);
+            if (backup && video != null) {
+                // Some systems reject a background start before the first overlay frame.
+                gate.post(() -> {
+                    if (token == generation && video != null && !returning) video.start(context);
+                });
+            }
         }
     }
 
@@ -192,21 +173,11 @@ final class GateSession {
 
     private void pass(int token) {
         if (generation != token || gate == null || returning) return;
-        remember();
+        Store.rememberPass(context,active,SystemClock.elapsedRealtime());
         // active stays set until a real app switch. Unlike a pinned shortcut,
         // Continue must not exempt another visit if a detector coalesces events.
         if (video != null) video.resumeTarget(active);
         hide();
-    }
-
-    private void remember() {
-        if (minutes == Visits.SESSION) {
-            visits.pass(active);
-        } else if (minutes > 0) {
-            long expiry = SystemClock.elapsedRealtime() + minutes * 60_000L;
-            until.put(active, expiry);
-            Store.rememberPass(context, active, expiry);
-        }
     }
 
     private void quit(int token) {

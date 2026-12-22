@@ -6,6 +6,7 @@ import java.util.Set;
 
 /** Worker-confined reducer. Unselected packages are immediately collapsed into "away". */
 final class UsageTransition {
+    private static final int LOCAL_SCREEN = -2;
     static final class Result {
         final String target;
         final boolean reentered;
@@ -42,6 +43,16 @@ final class UsageTransition {
     private String active;
 
     UsageTransition(Set<String> targets) { this.targets = targets; }
+
+    // Our settings page ends a visit but cannot prove that other apps are observable.
+    void local(long time, boolean resumed, String component) {
+        if (component != null && (component.equals("cn.step.learn.VideoLessonActivity")
+                || component.equals(".VideoLessonActivity") || component.equals("VideoLessonActivity"))) {
+            videoLesson(time,resumed);
+        } else if (resumed && time >= last) {
+            batch.add(new Signal(time,true,null,LOCAL_SCREEN,false,false));
+        }
+    }
 
     void event(long time, boolean resumed, String pkg, String component) {
         if (time < last || pkg == null) return;
@@ -86,7 +97,7 @@ final class UsageTransition {
                 continue;
             }
             if (s.resumed) {
-                lastResume = s.time;
+                if (s.target != null || s.activity != LOCAL_SCREEN) lastResume = s.time;
                 if (s.target == null || !s.target.equals(active)) launched = s.launch;
                 if (before != null && !before.equals(s.target)) left = true;
                 active = s.target;
