@@ -1,8 +1,14 @@
 package cn.step.learn;
 
 import android.content.*;
+import android.graphics.Canvas;
+import android.graphics.Paint;
 import android.os.Build;
 import android.speech.tts.*;
+import android.text.SpannableString;
+import android.text.Spanned;
+import android.text.style.ForegroundColorSpan;
+import android.text.style.StyleSpan;
 import android.view.*;
 import android.widget.*;
 import java.util.*;
@@ -22,6 +28,7 @@ final class GateView extends FrameLayout {
     private String toRead;
     private final boolean canSpeak;
     private int version;
+    private Paint barPaint;
 
     GateView(Context c, String pkg, Runnable onPass, Runnable onQuit) {
         this(c,pkg,onPass,onQuit,false);
@@ -39,11 +46,22 @@ final class GateView extends FrameLayout {
         setBackgroundColor(BG);
         if (pkg != null && Build.VERSION.SDK_INT >= 30) {
             setOnApplyWindowInsetsListener((v,w)->{
-                android.graphics.Insets i = w.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+                android.graphics.Insets i = w.getInsetsIgnoringVisibility(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
                 setPadding(i.left,i.top,i.right,i.bottom);return w;
             });
         }
         render();
+    }
+    void drawBehindBars() {
+        barPaint = new Paint();
+        barPaint.setColor(GateBackdrop.BAR);
+        setWillNotDraw(false);
+    }
+    @Override protected void onDraw(Canvas canvas) {
+        super.onDraw(canvas);
+        if (barPaint == null) return;
+        canvas.drawRect(0,0,getWidth(),getPaddingTop(),barPaint);
+        canvas.drawRect(0,getHeight()-getPaddingBottom(),getWidth(),getHeight(),barPaint);
     }
     void dispose() {
         closed = true;
@@ -95,8 +113,7 @@ final class GateView extends FrameLayout {
         version++;
         toRead=null;
         if (voice!=null && ready) voice.stop();
-        LinearLayout page = u.col();
-        u.mount(this,page);
+        LinearLayout page = u.mount(this);
         LinearLayout header = u.add(page,u.pad(u.row(),20,10),5);
         if (pkg!=null) {
             u.add(header,u.appIcon(pkg),30,30,0,0); u.gap(header,9);
@@ -131,30 +148,63 @@ final class GateView extends FrameLayout {
     }
     private TextView word(String term, int maxSize) {
         TextView t = u.center(u.text(term,maxSize,INK,true));
-        t.setMaxLines(1);
+        t.setMaxLines(term.length()>17?2:1);
+        t.setBreakStrategy(android.text.Layout.BREAK_STRATEGY_BALANCED);
         t.setAutoSizeTextTypeUniformWithConfiguration(16,maxSize,1,android.util.TypedValue.COMPLEX_UNIT_SP);
+        return t;
+    }
+
+    private void speakButton(LinearLayout row,String what,String text,int size,int color) {
+        if (!canSpeak) return;
+        View play=u.add(row,u.tile("audio",GREEN,color),size,size,0,0);
+        play.setContentDescription("朗读"+what);
+        u.tap(play,color,13,()->read(text));
+    }
+    private TextView example(Round.Card item) {
+        TextView t=u.text(item.example,17,INK,false);
+        int start=item.termAt();
+        if (start>=0) {
+            int end=start+item.term.length();
+            SpannableString sentence=new SpannableString(item.example);
+            sentence.setSpan(new ForegroundColorSpan(GREEN),start,end,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            sentence.setSpan(new StyleSpan(android.graphics.Typeface.BOLD),start,end,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            t.setText(sentence);
+        }
+        t.setLineSpacing(u.d(3),1);
         return t;
     }
 
     private void study(LinearLayout body,LinearLayout footer) {
         Round.Card item=round.current();
         boolean last = round.studiedIndex()+1 == round.cards.size();
-        u.add(body,u.text("记住每个词的含义，学完后全部答对即可通过。",14,MUTED,false),15);
-        LinearLayout card = u.add(body,u.pad(u.col(),20,22),22);
+        boolean english=item.english();
+        String hint=english && Store.quizMode(getContext())!=Round.MEANING ?
+                "留意单词在句子里的用法。" : "记住每个词的含义，学完后全部答对即可通过。";
+        if (item.dialogue()) hint="读一遍对话，想想你会怎么回应。";
+        u.add(body,u.text(hint,14,MUTED,false),14);
+        LinearLayout card = u.add(body,u.pad(u.col(),18,17),16);
         card.setBackground(u.box(WHITE,26,0xffe8ece6));
         LinearLayout top=u.add(card,u.row(),0);
         u.fit(top,u.chip(Store.topicName(item.topic),GREEN,MINT));
         u.flex(top,new Space(getContext()));
-        if (!item.translation.isEmpty() && canSpeak) {
-            View play=u.add(top,u.tile("audio",GREEN,BG),44,44,0,0);
-            play.setContentDescription("播放发音");u.tap(play,BG,13,()->read(item.term));
+        if (english) speakButton(top,item.dialogue()?"短语":"单词",item.term,44,BG);
+        u.add(card,word(item.term,42),MATCH,item.term.length()>17?76:60,0,english?8:25);
+        u.add(card,u.center(u.text((english && !item.dialogue()?item.pos+"  ":"")+item.meaning,20,GREEN,true)),5);
+        if (english) {
+            LinearLayout pair=u.add(card,u.pad(u.row(),5,0),19);
+            u.fit(pair,u.text(item.dialogue()?"对方":"搭配",13,MUTED,true));
+            u.gap(pair,12);
+            LinearLayout phrase=u.flex(pair,u.col());
+            u.add(phrase,u.text(item.context,16,INK,true),0);
+            u.add(phrase,u.text(item.contextZh,14,MUTED,false),4);
+            if (item.dialogue()) speakButton(pair,"对方的话",item.context,36,BG);
         }
-        u.add(card,word(item.term,44),MATCH,68,0,31);
-        u.add(card,u.center(u.text(item.meaning,21,GREEN,true)),9);
-        LinearLayout sentence = u.add(card,u.pad(u.col(),16,17),37);
+        LinearLayout sentence = u.add(card,u.pad(u.col(),15,13),english?16:32);
         sentence.setBackground(u.box(0xfffff6d9,18));
-        u.add(sentence,u.text("例句",13,0xff926020,true),0);
-        u.add(sentence,u.text(item.example,17,INK,true),9).setLineSpacing(u.d(3),1);
+        LinearLayout label=u.add(sentence,u.row(),0);
+        u.flex(label,u.text(item.dialogue()?"回应":"例句",13,0xff855412,true));
+        if (english) speakButton(label,item.dialogue()?"回应":"例句",item.example,38,0xfffff6d9);
+        u.add(sentence,example(item),english?3:9);
         if (!item.translation.isEmpty())
             u.add(sentence,u.text(item.translation,14,MUTED,false),8).setLineSpacing(u.d(2),1);
         LinearLayout actions=u.add(footer,u.row(),0);
@@ -168,24 +218,41 @@ final class GateView extends FrameLayout {
     private void quiz(LinearLayout body,LinearLayout footer) {
         Round.Card item=round.current();
         boolean answered = round.phase()==FEEDBACK;
-        LinearLayout question = u.add(body,u.pad(u.col(),12,18),22);
+        boolean cloze=round.cloze();
+        String solution=round.solution();
+        LinearLayout question=u.add(body,u.pad(u.col(),15,14),16);
         question.setBackground(u.box(SUN,23));
-        u.add(question,u.center(u.text("选择正确的含义",14,0xff5b4e29,true)),0);
-        u.add(question,word(item.term,36),MATCH,55,0,3);
-        u.gap(body,10);
+        if (cloze) {
+            String clue = item.dialogue() ? "补全回应  ·  "+item.meaning :
+                    "补全例句  ·  "+item.pos+"  "+item.meaning;
+            u.add(question,u.center(u.text(clue,14,0xff5b4e29,true)),0);
+            if (item.dialogue())
+                u.add(question,u.center(u.text(item.context,15,0xff5b4e29,false)),8);
+            if (answered) u.add(question,u.center(example(item)),9);
+            else u.add(question,u.center(u.text(item.blank(),19,INK,true)),9).setLineSpacing(u.d(3),1);
+            u.add(question,u.center(u.text(item.translation,14,0xff5b4e29,false)),8);
+        } else {
+            u.add(question,u.center(u.text("选择正确的含义"+(item.english()?"  ·  "+item.pos:""),14,0xff5b4e29,true)),0);
+            u.add(question,word(item.term,35),MATCH,item.term.length()>17?68:51,0,3);
+            if (item.dialogue())
+                u.add(question,u.center(u.text(item.context,14,0xff5b4e29,false)),3);
+            if (item.english())
+                u.add(question,u.center(u.text(item.example,15,0xff5b4e29,false)),4).setLineSpacing(u.d(2),1);
+        }
+        u.gap(body,6);
         int i=0;
         for(String option : round.options()) {
-            boolean correct = answered && option.equals(item.meaning);
+            boolean correct = answered && option.equals(solution);
             boolean wrong = answered && !correct && option.equals(round.answer());
             int ink = correct ? GREEN : wrong ? RED : INK;
             int fill = correct ? MINT : wrong ? PINK : WHITE;
-            LinearLayout row = u.add(body,u.pad(u.row(),15,13),11);
-            row.setMinimumHeight(u.d(62));
+            LinearLayout row = u.add(body,u.pad(u.row(),15,10),9);
+            row.setMinimumHeight(u.d(56));
             row.setBackground(u.box(fill,19,correct||wrong?ink:SOFT));
             TextView code = u.add(row,u.center(u.text(String.valueOf((char)('A'+i++)),15,correct||wrong?WHITE:MUTED,true)),32,32,0,0);
             code.setBackground(u.box(correct||wrong?ink:BG,11));
             u.gap(row,14);
-            u.flex(row,u.text(option,17,ink,true));
+            u.flex(row,u.text(option,option.length()>20 ? 16:17,ink,true));
             if (correct || wrong) u.glyph(row,correct?"check":"x",ink,22);
             if (!answered) u.tap(row,fill,19,action(()->{
                 round.submit(option);
@@ -197,7 +264,7 @@ final class GateView extends FrameLayout {
             boolean good = round.correct();
             boolean done = good && round.passed()+1==round.cards.size();
             boolean again = !good && round.passed()+1==round.cards.size();
-            u.add(footer,u.center(u.text(good ? "答对了！" : "正确答案是「"+item.meaning+"」，稍后再试。",15,good ? GREEN:RED,true)),0);
+            u.add(footer,u.center(u.text(good ? "答对了！" : "正确答案是「"+solution+"」，稍后再试。",15,good ? GREEN:RED,true)),0);
             u.add(footer,u.button(done ? "查看结果" : again ? "再试一次" : "下一题",action(this::advance)),12);
         } else {
             u.add(footer,u.center(u.text("全部答对即可通过，错题会再考一次。",14,MUTED,false)),0);

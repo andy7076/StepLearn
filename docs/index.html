@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#fafaf3">
-  <meta name="description" content="先学一下 StepLearn 是一款安卓学习工具。打开选中的应用时，先学几个英语单词或成语，全部答对再继续。支持离线学习和错题复习。">
+  <meta name="description" content="先学一下 StepLearn 是一款安卓学习工具。打开选中的应用时，先补全英语对话或做词义小测，答对再继续。内置 1,000 个英语词条和 30 个成语，支持离线学习和错题复习。">
   <meta name="referrer" content="no-referrer">
-  <title>先学一下 StepLearn · 打开应用前，学几个词</title>
+  <title>先学一下 StepLearn · 打开应用前，练口语、学单词</title>
   <link rel="icon" type="image/svg+xml" href="./assets/icon.svg">
   <link rel="stylesheet" href="./style.css">
   <script defer src="./site.js"></script>
@@ -30,19 +30,19 @@
       <div class="pitch">
         <div class="version">
           <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M6 8 3.4 3.6a.7.7 0 0 1 1.2-.7l2.7 4.4a13 13 0 0 1 9.4 0l2.7-4.4a.7.7 0 0 1 1.2.7L18 8a11.7 11.7 0 0 1 6 9.8H0A11.7 11.7 0 0 1 6 8" /><circle cx="6.6" cy="13" r="1.2" fill="var(--paper)"/><circle cx="17.4" cy="13" r="1.2" fill="var(--paper)"/></svg>
-          Android 8.0+ <span>v1.4.0</span>
+          Android 8.0+ <span>v1.5.0</span>
         </div>
         <h1 id="headline">打开应用前，<br><em>先学一下<svg aria-hidden="true" viewBox="0 0 280 22" preserveAspectRatio="none"><path d="M3 9Q92 -3 269 5l-6 3 13 1-2 6 6 2Q159 10 0 21l5-6-5-1Z"/></svg></em>。</h1>
-        <p class="lede">选几个容易刷个不停的应用。下次点开时，先记 3 个单词或成语，答对小测验，再继续使用。</p>
+        <p class="lede">选几个容易刷个不停的应用。下次点开时，先练几句英语口语，或学几个单词、成语。答对小测验，再继续使用。</p>
         <div class="actions">
-          <a class="primary" href="./downloads/StepLearn-1.4.0.apk" download="StepLearn-1.4.0.apk">
+          <a class="primary" href="./downloads/StepLearn-1.5.0.apk" download="StepLearn-1.5.0.apk">
             <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2v13m-5-5 5 5 5-5M3 15v4a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-4"/></svg>
             下载安卓版
           </a>
-          <a class="try" href="#practice">试学一个词 <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 5l14 14M6 19h13V6"/></svg></a>
+          <a class="try" href="#practice">练一句口语 <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 5l14 14M6 19h13V6"/></svg></a>
         </div>
         <div class="alternate">
-          <a id="backup" href="https://cdn.jsdelivr.net/gh/andy7076/StepLearn@v1.4.0/docs/downloads/StepLearn-1.4.0.apk" download="StepLearn-1.4.0.apk">备用下载</a>
+          <a id="backup" href="https://cdn.jsdelivr.net/gh/andy7076/StepLearn@v1.5.0/docs/downloads/StepLearn-1.5.0.apk" download="StepLearn-1.5.0.apk">备用下载</a>
           <button type="button" id="copy" hidden>
             <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
             <span aria-live="polite">复制备用链接</span>
@@ -71,8 +71,8 @@
             <path fill="#fffdf3" d="M160 225q1 24 23 26-23 5-23 28-4-24-25-28 21-3 25-26Z"/>
           </svg>
           <div class="device" aria-live="polite">
-            <img src="./assets/study.png" alt="学习卡展示 receipt 的释义、英文例句和中文翻译" width="1080" height="2340" fetchpriority="high">
-            <img src="./assets/quiz.png" alt="测验中需要从四个选项里选出 receipt 的中文释义" width="1080" height="2340" hidden>
+            <img src="./assets/study.png" alt="「邀约与闲聊」学习卡展示老同学重逢时如何用 what have you been up to 问近况" width="1080" height="2340" fetchpriority="high">
+            <img src="./assets/quiz.png" alt="「邀约与闲聊」小测验中，从四个英语短语里选出 what have you been up to 补全回应" width="1080" height="2340" hidden>
             <img src="./assets/passed.png" alt="全部答对后，点继续使用即可回到原应用" width="1080" height="2340" hidden>
           </div>
           <img class="mascot" src="./assets/reader.svg" width="200" height="170" alt="">
@@ -88,23 +88,30 @@
     <section class="sample" id="practice" aria-labelledby="trial-title">
       <div class="wrap section-grid">
         <div>
-          <h2 id="trial-title">先试学一个词</h2>
-          <p>从下面挑一个主题，看看例句，再凭记忆选出词义。答错的题会重新出现，直到你答对为止。</p>
+          <h2 id="trial-title">这句话，怎么接？</h2>
+          <p>先读一段日常对话，再挑出合适的短语，补全你的回应。也可以切换到单词或成语，看看例句，选出词义。</p>
           <div class="topics" role="group" aria-label="试学主题" hidden>
-            <button type="button" aria-pressed="true">日常英语</button>
+            <button type="button" aria-pressed="true">邀约与闲聊</button>
+            <button type="button" aria-pressed="false">求助与办事</button>
+            <button type="button" aria-pressed="false">讨论与协作</button>
+            <button type="button" aria-pressed="false">感受与回应</button>
+            <button type="button" aria-pressed="false">日常英语</button>
             <button type="button" aria-pressed="false">旅行英语</button>
             <button type="button" aria-pressed="false">职场英语</button>
             <button type="button" aria-pressed="false">常用成语</button>
           </div>
-          <p class="note">应用内置 120 个英语词汇和 30 个成语。每轮可学 1、3、5 或 10 个。</p>
+          <p class="note">内置 1,000 个英语词条，含 400 条口语短语和 600 个场景词汇，另有 30 个成语。每轮可学 1、3、5 或 10 个。</p>
         </div>
         <div class="desk">
           <article class="lesson" aria-label="试学卡片">
-            <div class="lesson-head"><span id="topic-name">日常英语</span><span id="stage">学习卡</span></div>
+            <div class="lesson-head"><span id="topic-name">邀约与闲聊</span><span id="stage">学习卡</span></div>
             <div class="exercise" aria-live="polite" aria-atomic="true">
-              <h3 id="term" lang="en" tabindex="-1">parcel</h3>
-              <div id="meaning">包裹</div>
-              <div id="example"><p lang="en">A parcel arrived for you this morning.</p><p>今天早上有个包裹寄给你。</p></div>
+              <h3 id="term" lang="en" tabindex="-1">how's it going</h3>
+              <div id="meaning">最近怎么样</div>
+              <div id="example">
+                <div id="cue"><p lang="en">Morning, Ben!</p><p>早啊，本！</p></div>
+                <div id="reply"><p lang="en">Hey, Jess! How's it going?</p><p>嗨，杰丝！最近怎么样？</p></div>
+              </div>
               <div id="answers" hidden></div>
               <div id="response"></div>
             </div>
@@ -130,6 +137,10 @@
           <summary>为什么需要无障碍服务？</summary>
           <p>服务通过窗口切换事件识别当前应用，在选中的应用上显示学习页。它不读取屏幕文字，也不截屏。你可以点「返回桌面」放弃这一轮，或在系统设置中随时关闭服务。</p>
           <p>学习页在应用进入前台后才会显示。原应用的画面可能短暂可见，音视频也可能继续播放。</p>
+        </details>
+        <details>
+          <summary>学习时状态栏会显示什么？</summary>
+          <p>学习时，应用会用纯色遮住状态栏和屏幕开孔处露出的画面。已允许悬浮窗时，会尽量保留系统时间和电量图标。未授权时，部分设备上的图标会暂时隐藏，离开学习页后恢复。</p>
         </details>
         <details>
           <summary>记录存在哪里？什么时候联网？</summary>

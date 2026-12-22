@@ -2,20 +2,20 @@
 
 <h1 align="center">先学一下 · StepLearn</h1>
 
-<p align="center">把打开应用前的几秒钟，留给一个新单词。</p>
+<p align="center">打开应用前，先学一个单词，或练一句能用得上的英语。</p>
 
 <p align="center">
   <a href="https://andy7076.github.io/StepLearn/">项目主页</a>　·　
   <a href="https://andy7076.github.io/StepLearn/#practice">在线试学</a>　·　
-  <a href="https://github.com/andy7076/StepLearn/releases/download/v1.4.0/StepLearn-1.4.0.apk">下载安卓版 v1.4.0</a>　·　
-  <a href="https://andy7076.github.io/StepLearn/downloads/StepLearn-1.4.0.apk">备用下载</a>
+  <a href="https://github.com/andy7076/StepLearn/releases/download/v1.5.0/StepLearn-1.5.0.apk">下载安卓版 v1.5.0</a>　·　
+  <a href="https://andy7076.github.io/StepLearn/downloads/StepLearn-1.5.0.apk">备用下载</a>
 </p>
 
 选好容易刷个不停的应用。下次打开时，先看几张学习卡，再答一轮小测验。答错的题会排到队尾，全部答对后点「继续使用」即可回到刚才的应用。临时改变主意，也可以随时返回桌面。
 
-| 看一张学习卡 | 选出正确释义 | 通过后继续使用 |
+| 读一段双语对话 | 补全回应 | 通过后继续使用 |
 | :---: | :---: | :---: |
-| <img src="docs/assets/study.png" width="234" alt="单词和双语例句"> | <img src="docs/assets/quiz.png" width="234" alt="单词选择题"> | <img src="docs/assets/passed.png" width="234" alt="本轮完成"> |
+| <img src="docs/assets/study.png" width="234" alt="问候对话和短语释义"> | <img src="docs/assets/quiz.png" width="234" alt="选择英语短语补全对话"> | <img src="docs/assets/passed.png" width="234" alt="本轮完成"> |
 
 ## 从第一轮开始
 
@@ -26,20 +26,35 @@
 
 系统可能会限制通过安装包安装的应用开启无障碍服务。请先确认来源并阅读[安卓的受限制设置说明](https://support.google.com/android/answer/12623953?hl=zh-Hans)，再决定是否授权。
 
+## 练一句能用得上的口语
+
+在「学习规则 → 学习内容」里选择主题。四组口语各有 100 段双语对话，先读对方的话，再看如何回应。有离线英语语音包时，可以分别点喇叭听短语、对方的话和完整回应。
+
+| 口语主题 | 对方说 | 试着回应 |
+| --- | --- | --- |
+| 邀约与闲聊 | Coffee after class today? | Could I **take a rain check**? I'm fighting a cold.（能改天再约吗？我正感冒呢。） |
+| 求助与办事 | How should we pay for dinner? | Let's **split the bill** three ways.（我们三个人平摊吧。） |
+| 讨论与协作 | Is my connection any better now? | Sorry, **you're breaking up**. Try turning off your camera.（抱歉，你的声音断断续续的。试试关掉摄像头吧。） |
+| 感受与回应 | I found the keys under the couch. | **What a relief**! I thought we'd lost them.（总算松了口气！我还以为弄丢了呢。） |
+
+在「英语题型」中可选「看词选义」「例句填空」或默认的「混合练习」。混合练习在同一轮内交替出题，每轮只学一条时随机选一种。填空题会给出语境和中文提示，答完可看完整句子。错题在本轮用原题型重考。
+
 ## 自己决定学什么、学多久
 
-- **四个主题**　日常英语、旅行英语、职场英语，共 120 个单词，另有 30 个常用成语。例句随题库内置，英文发音依赖设备上的离线语音包。
+- **1,000 条英语内容**　除了 400 组口语，日常、旅行、职场英语各有 200 个词汇和短语，附词性、常用搭配和双语例句。另有 30 个常用成语，继续使用选义题。
 - **每次 1、3、5 或 10 个**　默认每次 3 个，各主题独立循环。错题会收入错题本。复习时首答正确，完成本轮后就会移除。
 - **按应用单独计时**　默认离开后再进入需重新学习。也可设置 5、15、30 或 60 分钟免测。到期不会中断当前使用，同一次开机内服务重连保留未到期时间。
 - **本机记录**　查看今日已学、完成轮次和连续天数。自由练习也计入学习量，但不会解锁其他应用。
 
 ## 升级与下载
 
+扩充题库后，已选主题、守护设置、学习统计和错题继续保留。原来三个英语主题的前 40 个词顺序不变。已经学完旧版某个主题的用户，下次会从该主题第 41 条开始学新增内容。
+
 **正在用 1.0 或 1.2？** 首次请直接覆盖安装新版，保留原有名单、规则和记录。卸载或清除应用数据会丢失记录。
 
 从 1.3 起，在首页下方点「检查更新」。有新版本时可查看说明、下载或取消。安装前先核对文件大小、SHA-256、包名、版本和签名，最后由安卓系统显示安装确认页。如果系统要求允许此来源安装应用，可在更新后撤销。也可以始终手动下载 APK。
 
-应用并行查询 GitHub Pages、jsDelivr、GitHub Raw 和 GitHub Releases，选取可用来源中版本号最高的一份。下载失败自动切换地址。公共节点可能受网络环境或缓存影响，无法保证各地始终可用。手动下载时可比对 [SHA-256 校验文件](https://github.com/andy7076/StepLearn/releases/download/v1.4.0/StepLearn-1.4.0.apk.sha256)。
+应用并行查询 GitHub Pages、jsDelivr、GitHub Raw 和 GitHub Releases，选取可用来源中版本号最高的一份。下载失败自动切换地址。公共节点可能受网络环境或缓存影响，无法保证各地始终可用。手动下载时可比对 [SHA-256 校验文件](https://github.com/andy7076/StepLearn/releases/download/v1.5.0/StepLearn-1.5.0.apk.sha256)。
 
 ## 一加与 ColorOS 的后台设置
 
@@ -62,6 +77,7 @@
 ## 权限与隐私
 
 - 无障碍服务接收窗口状态变化，在匹配应用上显示学习层。服务不读取屏幕文字，也不截图。点「返回桌面」时才执行系统 Home 操作。
+- 学习时，应用会用纯色遮住状态栏和屏幕开孔处露出的画面。已允许悬浮窗时，会尽量保留系统时间和电量图标。未授权时，部分设备上的图标会暂时隐藏，离开学习页后恢复。
 - 前台服务和常驻通知用于显示守护状态和暂停入口。
 - 备用守护只在本机检查刚发生的应用切换，用悬浮窗显示学习页。锁屏或熄屏时不检查，不保存应用使用历史。学习页可能稍晚出现，耗电也可能略有增加。
 - 学习、守护、错题本均可离线使用。仅在手动检查和下载更新时由应用联网，不上传应用名单、题目作答、学习记录或设备标识。项目主页链接交给外部浏览器打开。
@@ -76,11 +92,11 @@
 ./gradlew :app:assembleDebug
 ```
 
-第一条只需要 JDK，覆盖测验重试、守护连接状态、免测计时、断连切换、前台事件去重、更新元数据和下载策略。第二条会生成 `app/build/outputs/apk/debug/app-debug.apk`。
+第一条需要 JDK 17 和 Python 3 标准库。它校验题库完整性、旧词顺序和对话填空，并用全部卡片验证三种题型和错题重考，同时覆盖守护连接、免测计时、断连切换、前台事件去重和更新策略。第二条会生成 `app/build/outputs/apk/debug/app-debug.apk`。
 
 | 位置 | 内容 |
 | --- | --- |
-| [app/src/main/assets/content.json](app/src/main/assets/content.json) | 四组离线题库。每组至少 10 项，词条全局唯一。 |
+| [app/src/main/assets/content.json](app/src/main/assets/content.json) | 八个离线主题，词条全局唯一。同一主题内，设置相同 `excludeGroup` 的易混表达不会互作干扰项。 |
 | [app/src/main/java/cn/step/learn](app/src/main/java/cn/step/learn) | 原生 Java 实现。GateService 处理守护，Round 负责测验，UpdateClient 处理更新。 |
 | [docs](docs) | GitHub Pages 静态主页、试学、截图、更新清单与安装包。 |
 | [checks](checks) | 本地测试、离线构建、发布校验脚本。 |

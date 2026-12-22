@@ -4,6 +4,7 @@ import android.app.KeyguardManager;
 import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.graphics.PixelFormat;
+import android.os.Build;
 import android.os.PowerManager;
 import android.os.SystemClock;
 import android.util.Log;
@@ -29,6 +30,7 @@ final class GateSession {
     // An active package without a gate has already passed for this visit.
     private String active;
     private GateView gate;
+    private GateBackdrop backdrop;
     private int generation;
 
     GateSession(Context context, int windowType, Runnable goHome, Runnable failed) {
@@ -78,6 +80,16 @@ final class GateSession {
         try {
             gate = new GateView(context, pkg, () -> pass(token), () -> quit(token));
             gate.setClickable(true);
+            if (windowType == WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+                    && Build.VERSION.SDK_INT >= 30) {
+                // This window sits below System UI. Paint behind the bars in
+                // the lesson itself and let its insets protect the controls.
+                params.setFitInsetsTypes(0);
+                params.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
+                gate.drawBehindBars();
+            } else {
+                backdrop = new GateBackdrop(gate,windowType);
+            }
             windows.addView(gate, params);
         } catch (WindowManager.BadTokenException | WindowManager.InvalidDisplayException
                  | SecurityException ex) {
@@ -126,6 +138,8 @@ final class GateSession {
         GateView old = gate;
         gate = null;
         generation++;
+        if (backdrop != null) backdrop.remove();
+        backdrop = null;
         old.dispose();
         if (old.getParent() != null) windows.removeViewImmediate(old);
     }

@@ -12,8 +12,26 @@ import java.util.*;
 import cn.step.learn.Round.Card;
 
 final class Store {
-    static final String[] KEYS = {"daily","travel","work","idiom"};
-    static final String[] TOPICS = {"日常英语","旅行英语","职场英语","常用成语"};
+    // Indices 0..3 are already present on users' devices. Append new topics only.
+    static final String[] KEYS = {"daily","travel","work","idiom","chat","help","team","feel"};
+    static final String[] TOPICS = {"日常英语","旅行英语","职场英语","常用成语",
+            "邀约与闲聊","求助与办事","讨论与协作","感受与回应"};
+    static final String[] MODES={"看词选义","例句填空","混合练习"};
+    static int quizMode(Context c) { return prefs(c).getInt("quizMode",Round.MIXED); }
+    static int position(Context c,String topic) {
+        SharedPreferences p = prefs(c);
+        if (!p.getBoolean("expanded15",false)) {
+            // The original three decks repeated after 40 entries. A second lap
+            // through old cards must not make unseen entries appear completed.
+            SharedPreferences.Editor e=p.edit();
+            for (String old:new String[]{"daily","travel","work"}) {
+                String key="at_"+old;
+                e.putInt(key,Math.min(40,Math.max(0,p.getInt(key,0))));
+            }
+            e.putBoolean("expanded15",true).apply();
+        }
+        return p.getInt("at_"+topic,0);
+    }
     private static List<Card> bank;
     private static SharedPreferences prefs(Context c) {
         return c.getSharedPreferences("study", Context.MODE_PRIVATE);
@@ -137,7 +155,9 @@ final class Store {
             for (int i = 0; i < array.length(); i++) {
                 JSONObject row = array.getJSONObject(i);
                 all.add(new Card(row.getString("topic"), row.getString("term"),
-                    row.getString("meaning"), row.getString("example"), row.getString("translation")));
+                    row.getString("meaning"), row.getString("example"), row.getString("translation"),
+                    row.optString("pos"),row.optString("cue",row.optString("collocation")),
+                    row.optString("cueZh",row.optString("gloss")),row.optString("excludeGroup")));
             }
         } catch (IOException | JSONException error) { throw new IllegalStateException("题库损坏", error); }
         return bank = Collections.unmodifiableList(all);
@@ -159,10 +179,10 @@ final class Store {
         Random random = new Random();
         if (review) Collections.shuffle(pool, random);
         int n = Math.min(count(c), pool.size());
-        int pos = review ? 0 : prefs(c).getInt("at_" + topic, 0);
+        int pos = review ? 0 : position(c,topic);
         List<Card> selected = new ArrayList<>();
         for (int i = 0; i < n; i++) selected.add(pool.get((pos + i) % pool.size()));
-        return new Round(all, selected, random, pos);
+        return new Round(all, selected, random, pos,quizMode(c));
     }
 
     static int today(Context c, String key) {

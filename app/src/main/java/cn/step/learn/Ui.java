@@ -103,15 +103,17 @@ final class Ui {
         return f;
     }
     // Full-width on phones, centered column on tablets and landscape.
-    void mount(FrameLayout root, LinearLayout page) {
+    LinearLayout mount(FrameLayout root) {
         root.removeAllViews();
-        FrameLayout.LayoutParams p = new FrameLayout.LayoutParams(MATCH,MATCH,Gravity.CENTER);
-        if (root.getWidth() > d(590)) p.width=d(590);
-        root.addView(page,p);
-        page.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{
-            int width = root.getWidth() > d(590) ? d(590) : MATCH;
-            if (p.width != width) { p.width = width; v.setLayoutParams(p); }
-        });
+        LinearLayout page = new LinearLayout(c) {
+            @Override protected void onMeasure(int width, int height) {
+                int size = Math.min(MeasureSpec.getSize(width),d(590));
+                super.onMeasure(MeasureSpec.makeMeasureSpec(size,MeasureSpec.EXACTLY),height);
+            }
+        };
+        page.setOrientation(LinearLayout.VERTICAL);
+        root.addView(page,new FrameLayout.LayoutParams(MATCH,MATCH,Gravity.CENTER));
+        return page;
     }
 
     static final class Glyph extends View {

@@ -153,9 +153,7 @@ public final class MainActivity extends Activity {
         if (practice != null) { practice.dispose(); practice = null; }
         current = which;
         if (which != Page.HOME) applyRecentTaskChoice();
-        LinearLayout p = u.col();
-        u.mount(root,p);
-        return p;
+        return u.mount(root);
     }
     private void home() {
         getSystemService(android.view.inputmethod.InputMethodManager.class)
@@ -238,6 +236,11 @@ public final class MainActivity extends Activity {
         u.line(b,65);
         value(row(b,"cards","每次学习",0xfffff0d6,0xffa9631d,this::chooseCount),Store.count(this)+" 个",MUTED);
         u.line(b,65);
+        if (!"idiom".equals(Store.KEYS[Store.topic(this)])) {
+            value(row(b,"notes","英语题型",0xfff0eafd,0xff7759ac,this::chooseMode),
+                    Store.MODES[Store.quizMode(this)],MUTED);
+            u.line(b,65);
+        }
         int min = Store.minutes(this);
         value(row(b,"time","重复验证",0xfffce7e4,0xffc05847,this::chooseMinutes),min==0 ? "每次打开" : min+" 分钟后",MUTED);
         String version;
@@ -332,7 +335,8 @@ public final class MainActivity extends Activity {
             for (Round.Card item : Store.cards(this)) if (errors.contains(item.term)) {
                 LinearLayout entry = u.pad(card(body),18,15);
                 LinearLayout row = u.add(entry,u.row(),0);
-                u.flex(row,u.text(item.term,20,INK,true));
+                u.flex(row,u.text(item.term,item.term.length()>17 ? 17:20,INK,true));
+                u.gap(row,8);
                 u.fit(row,u.chip(Store.topicName(item.topic),GREEN,MINT));
                 u.add(entry,u.text(item.meaning,15,MUTED,false),6);
             }
@@ -448,7 +452,7 @@ public final class MainActivity extends Activity {
         boolean ready=usage && overlay && notices;
         Sheet sheet=new Sheet("备用守护",
                 "系统开关仍开着、无障碍却断开时，重新打开「先学一下」即可接替。主服务恢复后自动切回。"
-                +"\n\n仅在接替时，通过使用情况访问判断近期前台切换，用悬浮窗显示学习页。不保存使用历史。可能稍有延迟并增加耗电。若系统显示应用列表，请选择「先学一下」。"
+                +"\n\n仅在接替时查看近期应用切换，不保存使用历史。备用守护会用悬浮窗显示学习页，可能稍有延迟并增加耗电。已授权悬浮窗时，主守护也会用它遮住状态栏背后的画面。若系统显示应用列表，请选择「先学一下」。"
                 +"\n\n使用情况访问　"+(usage?"已允许":"待允许")
                 +"\n悬浮窗　　　　　"+(overlay?"已允许":"待允许")
                 +"\n常驻通知　　　　"+(notices && Store.showStatus(this)?"已开启":"待开启"));
@@ -567,13 +571,36 @@ public final class MainActivity extends Activity {
         sheet.show();
     }
     private void chooseTopic() {
-        String[] labels = Store.TOPICS.clone();
-        for (int i=0; i<labels.length; i++) {
-            int n=0;
-            for (Round.Card item : Store.cards(this)) if (item.topic.equals(Store.KEYS[i])) n++;
-            labels[i]+="   ·   "+n+" 个";
+        Sheet sheet=new Sheet("学习内容","每个主题单独记录进度，切换后可接着学。");
+        int[] counts=new int[Store.KEYS.length];
+        for (Round.Card item:Store.cards(this)) {
+            int index=Arrays.asList(Store.KEYS).indexOf(item.topic);
+            if (index>=0) counts[index]++;
         }
-        options("学习内容","每个主题单独记录进度，学完一遍后循环复习。","topic",labels,new int[]{0,1,2,3},Store.topic(this));
+        int[] order={4,5,6,7,0,1,2,3};
+        for (int id:order) {
+            if (id==4 || id==0 || id==3) {
+                String group=id==4 ? "口语对话" : id==0 ? "场景词汇" : "中文";
+                u.add(sheet.body,u.text(group,14,MUTED,true),id==4?2:15);
+            }
+            boolean selected=Store.topic(this)==id;
+            int n=counts[id], at=Store.position(this,Store.KEYS[id]);
+            String unit=id>=4?" 组":id==3?" 个":" 条";
+            String progress=at==0 ? n+unit : at>=n ? "复习中  ·  "+n+unit : "已学 "+at+" / "+n;
+            LinearLayout line=u.add(sheet.body,u.pad(u.row(),14,8),6);
+            u.flex(line,u.text(Store.TOPICS[id],16,selected?GREEN:INK,true));
+            u.fit(line,u.text(progress,13,selected?GREEN:MUTED,false));
+            u.gap(line,9);
+            u.glyph(line,selected?"check":"next",selected?GREEN:0xff96a49d,17);
+            line.setMinimumHeight(u.d(50));
+            line.setSelected(selected);
+            u.tap(line,selected?MINT:BG,15,()->{Store.set(this,"topic",id);sheet.dialog.dismiss();home();});
+        }
+        sheet.show();
+    }
+    private void chooseMode() {
+        options("英语题型","看词选义考含义，填空题练习补全例句和对话。混合练习会交替出题。错题会用同一题型重考。",
+                "quizMode",Store.MODES,new int[]{Round.MEANING,Round.CLOZE,Round.MIXED},Store.quizMode(this));
     }
     private void chooseCount() {
         options("每次学习","每个词都要答对，答错的题会在本轮再次出现。","count",
