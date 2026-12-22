@@ -9,6 +9,9 @@ final class UpdateSources {
     private static final String RELEASES = "https://github.com/" + REPO + "/releases/";
 
     static String home() { return PAGES; }
+    static String[] packs(String file) {
+        return new String[]{PAGES+"packs/"+file, CDN+"packs/"+file, RAW+"packs/"+file};
+    }
     static String[] manifests() {
         return new String[] { PAGES + "update.json", CDN + "update.json", RAW + "update.json",
                 RELEASES + "latest/download/update.json" };

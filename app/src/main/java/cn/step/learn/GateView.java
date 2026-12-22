@@ -166,7 +166,7 @@ final class GateView extends FrameLayout {
     private void speakButton(LinearLayout row,String what,String text,int size,int color) {
         View play=u.add(row,u.tile("audio",GREEN,color),size,size,0,0);
         play.setContentDescription("朗读"+what);
-        u.tap(play,color,13,action(() -> audio.play(text)));
+        u.tap(play,color,13,action(() -> audio.play(round.current().topic,text)));
     }
     private void pronunciation(LinearLayout parent, Round.Card item) {
         if (item.ipa.isEmpty()) return;
@@ -192,21 +192,20 @@ final class GateView extends FrameLayout {
     private void study(LinearLayout body,LinearLayout footer) {
         Round.Card item=round.current();
         boolean last = round.studiedIndex()+1 == round.cards.size();
-        boolean english=item.english();
-        String hint=english && Store.quizMode(getContext())!=Round.MEANING ?
+        String hint=Store.quizMode(getContext())!=Round.MEANING ?
                 "留意单词在句子里的用法。" : "记住每个词的含义，学完后全部答对即可通过。";
         if (item.dialogue()) hint="读一遍对话，想想你会怎么回应。";
         u.add(body,u.text(hint,14,MUTED,false),14);
         LinearLayout card = u.add(body,u.pad(u.col(),18,17),16);
         card.setBackground(u.box(WHITE,26,0xffe8ece6));
         LinearLayout top=u.add(card,u.row(),0);
-        u.fit(top,u.chip(Store.topicName(item.topic),GREEN,MINT));
+        u.fit(top,u.chip(EnglishPacks.get(getContext(),item.topic).title,GREEN,MINT));
         u.flex(top,new Space(getContext()));
-        if (english) speakButton(top,item.dialogue()?"短语":"单词",item.term,44,BG);
-        u.add(card,word(item.term,42),MATCH,item.term.length()>17?76:60,0,english?8:25);
+        speakButton(top,item.dialogue()?"短语":"单词",item.term,44,BG);
+        u.add(card,word(item.term,42),MATCH,item.term.length()>17?76:60,0,8);
         pronunciation(card,item);
-        u.add(card,u.center(u.text((english && !item.dialogue()?item.pos+"  ":"")+item.meaning,20,GREEN,true)),5);
-        if (english) {
+        u.add(card,u.center(u.text((!item.dialogue()?item.pos+"  ":"")+item.meaning,20,GREEN,true)),5);
+        if (!item.context.isEmpty()) {
             LinearLayout pair=u.add(card,u.pad(u.row(),5,0),19);
             u.fit(pair,u.text(item.dialogue()?"对方":"搭配",13,MUTED,true));
             u.gap(pair,12);
@@ -215,19 +214,17 @@ final class GateView extends FrameLayout {
             u.add(phrase,u.text(item.contextZh,14,MUTED,false),4);
             if (item.dialogue()) speakButton(pair,"对方的话",item.context,36,BG);
         }
-        LinearLayout sentence = u.add(card,u.pad(u.col(),15,13),english?16:32);
+        LinearLayout sentence = u.add(card,u.pad(u.col(),15,13),16);
         sentence.setBackground(u.box(0xfffff6d9,18));
         LinearLayout label=u.add(sentence,u.row(),0);
         u.flex(label,u.text(item.dialogue()?"回应":"例句",13,0xff855412,true));
-        if (english) speakButton(label,item.dialogue()?"回应":"例句",item.example,38,0xfffff6d9);
-        u.add(sentence,example(item),english?3:9);
+        speakButton(label,item.dialogue()?"回应":"例句",item.example,38,0xfffff6d9);
+        u.add(sentence,example(item),3);
         if (!item.translation.isEmpty())
             u.add(sentence,u.text(item.translation,14,MUTED,false),8).setLineSpacing(u.d(2),1);
-        if (english) {
-            audioStatus = u.add(footer,u.pad(u.center(u.text("",14,GREEN,true)),0,6),0);
-            audioStatus.setAccessibilityLiveRegion(ACCESSIBILITY_LIVE_REGION_POLITE);
-            audioStatus.setVisibility(GONE);
-        }
+        audioStatus = u.add(footer,u.pad(u.center(u.text("",14,GREEN,true)),0,6),0);
+        audioStatus.setAccessibilityLiveRegion(ACCESSIBILITY_LIVE_REGION_POLITE);
+        audioStatus.setVisibility(GONE);
         LinearLayout actions=u.add(footer,u.row(),0);
         if (round.studiedIndex()>0) {
             TextView prev = u.fit(actions,u.pad(u.center(u.text("上一个",16,GREEN,true)),20,16));
@@ -256,13 +253,12 @@ final class GateView extends FrameLayout {
             else u.add(question,u.center(u.text(item.blank(),19,INK,true)),9).setLineSpacing(u.d(3),1);
             u.add(question,u.center(u.text(item.translation,14,0xff5b4e29,false)),8);
         } else {
-            u.add(question,u.center(u.text("选择正确的含义"+(item.english()?"  ·  "+item.pos:""),14,0xff5b4e29,true)),0);
+            u.add(question,u.center(u.text("选择正确的含义  ·  "+item.pos,14,0xff5b4e29,true)),0);
             u.add(question,word(item.term,35),MATCH,item.term.length()>17?68:51,0,3);
             pronunciation(question,item);
             if (item.dialogue())
                 u.add(question,u.center(u.text(item.context,14,0xff5b4e29,false)),3);
-            if (item.english())
-                u.add(question,u.center(u.text(item.example,15,0xff5b4e29,false)),4).setLineSpacing(u.d(2),1);
+            u.add(question,u.center(u.text(item.example,15,0xff5b4e29,false)),4).setLineSpacing(u.d(2),1);
         }
         u.gap(body,6);
         int i=0;
@@ -281,7 +277,7 @@ final class GateView extends FrameLayout {
             if (correct || wrong) u.glyph(row,correct?"check":"x",ink,22);
             if (!answered) u.tap(row,fill,19,action(()->{
                 round.submit(option);
-                if (!round.correct()) Store.mark(getContext(),item.term);
+                if (!round.correct()) Store.mark(getContext(),item);
                 render();
             }));
         }

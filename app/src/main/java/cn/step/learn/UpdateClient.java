@@ -149,11 +149,11 @@ final class UpdateClient {
         if (Thread.currentThread().isInterrupted()) throw new InterruptedIOException();
     }
 
-    private static void transfer(String source, OutputStream output, long limit, IntConsumer progress)
+    static void transfer(String source, OutputStream output, long limit, IntConsumer progress)
             throws IOException {
-        boolean apk = progress != null;
+        boolean fixedSize = progress != null;
         URL original = UpdateRelease.endpoint(source), url = original;
-        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(apk ? 180 : 7);
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(fixedSize ? 180 : 7);
         for (int redirects=0; redirects<=4; redirects++) {
             checkCancelled();
             HttpsURLConnection connection = (HttpsURLConnection) url.openConnection();
@@ -161,10 +161,10 @@ final class UpdateClient {
                 connection.setInstanceFollowRedirects(false);
                 connection.setUseCaches(false);
                 connection.setConnectTimeout(4000);
-                connection.setReadTimeout(apk ? 8000 : 4000);
+                connection.setReadTimeout(fixedSize ? 8000 : 4000);
                 connection.setRequestProperty("Accept-Encoding","identity");
                 connection.setRequestProperty("User-Agent","StepLearn-Update");
-                if (!apk) connection.setRequestProperty("Cache-Control","no-cache");
+                if (!fixedSize) connection.setRequestProperty("Cache-Control","no-cache");
                 int status = connection.getResponseCode();
                 if (status==301 || status==302 || status==303 || status==307 || status==308) {
                     url = UpdateRelease.redirect(original, url, connection.getHeaderField("Location"));
@@ -172,7 +172,7 @@ final class UpdateClient {
                 }
                 if (status != 200) throw new IOException("HTTP " + status);
                 long advertised = connection.getContentLengthLong();
-                if (advertised>limit || (apk && advertised>=0 && advertised!=limit)) throw new IOException("Size mismatch");
+                if (advertised>limit || (fixedSize && advertised>=0 && advertised!=limit)) throw new IOException("Size mismatch");
                 try (InputStream in = connection.getInputStream()) {
                     byte[] buffer = new byte[16384];
                     long total=0;
@@ -183,9 +183,9 @@ final class UpdateClient {
                         if (total>limit || System.nanoTime()>deadline) throw new IOException("Limit exceeded");
                         output.write(buffer,0,count);
                         int percent = (int)(100*total/limit);
-                        if (apk && last!=percent) { progress.accept(percent); last=percent; }
+                        if (fixedSize && last!=percent) { progress.accept(percent); last=percent; }
                     }
-                    if (apk && total!=limit) throw new InvalidApk();
+                    if (fixedSize && total!=limit) throw new IOException("Incomplete download");
                 }
                 return;
             } finally {

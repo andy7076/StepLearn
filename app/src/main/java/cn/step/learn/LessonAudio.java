@@ -1,26 +1,18 @@
 package cn.step.learn;
 
 import android.content.Context;
-import android.content.res.AssetFileDescriptor;
-import android.content.res.AssetManager;
 import android.media.AudioAttributes;
 import android.media.AudioManager;
 import android.media.MediaPlayer;
 import android.os.Handler;
 import android.os.Looper;
 
-import java.io.BufferedReader;
 import java.io.IOException;
-import java.io.InputStreamReader;
-import java.nio.charset.StandardCharsets;
-import java.util.HashMap;
-import java.util.Map;
 import java.util.function.Consumer;
 
-/** Main-thread player for independently encoded Ogg clips in one uncompressed asset. */
+/** Main-thread player for independently encoded Ogg clips in the current English pack. */
 final class LessonAudio {
     private static final String ERROR = "发音播放失败，请点喇叭重试";
-    private static Map<String, long[]> index;
 
     private final Context app;
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -33,27 +25,7 @@ final class LessonAudio {
         this.status = status;
     }
 
-    // Only cache offsets and lengths. Never retain a window or file descriptor.
-    private static long[] clip(AssetManager assets, String text) throws IOException {
-        if (index == null) {
-            Map<String, long[]> loaded = new HashMap<>();
-            try (BufferedReader in = new BufferedReader(new InputStreamReader(
-                    assets.open("speech.tsv"), StandardCharsets.UTF_8))) {
-                String row;
-                while ((row = in.readLine()) != null) {
-                    String[] fields = row.split("\t", 3);
-                    if (fields.length != 3) throw new IOException("Invalid speech index");
-                    loaded.put(fields[2], new long[]{Long.parseLong(fields[0]), Long.parseLong(fields[1])});
-                }
-            }
-            index = loaded;
-        }
-        long[] range = index.get(text);
-        if (range == null) throw new IOException("Missing clip");
-        return range;
-    }
-
-    void play(String text) {
+    void play(String topic,String text) {
         if (status == null) return;
         release();
         try {
@@ -62,19 +34,12 @@ final class LessonAudio {
                 status.accept("请调高媒体音量后重试");
                 return;
             }
-            AssetManager assets = app.getAssets();
-            long[] range = clip(assets, text);
             MediaPlayer next = new MediaPlayer();
             player = next;
             next.setAudioAttributes(new AudioAttributes.Builder()
                     .setUsage(AudioAttributes.USAGE_MEDIA)
                     .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build());
-            try (AssetFileDescriptor file = assets.openFd("speech.ogg")) {
-                long offset = range[0], length = range[1];
-                if (offset < 0 || length <= 0 || offset > file.getLength() - length)
-                    throw new IOException("Invalid clip range");
-                next.setDataSource(file.getFileDescriptor(), file.getStartOffset() + offset, length);
-            }
+            EnglishPacks.play(app,topic,text,next);
             next.setOnPreparedListener(this::start);
             next.setOnCompletionListener(p -> finish(p, ""));
             next.setOnErrorListener((p, what, extra) -> {

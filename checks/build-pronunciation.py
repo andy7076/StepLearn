@@ -1,4 +1,4 @@
-"""Generate the deck's broad US IPA locally from CMUdict and term-specific corrections.
+"""Audit the vocabulary’s broad US IPA locally from CMUdict and term-specific corrections.
 
 Input: https://raw.githubusercontent.com/cmusphinx/cmudict/74790861f652b15e4ac49015a90074ad62a27690/cmudict.dict
 For CMUdict's attribution and license, see CMUdict-LICENSE.txt in the Android assets.
@@ -8,11 +8,10 @@ Run: python3 checks/build-pronunciation.py /path/to/cmudict.dict [--check]
 import argparse
 from collections import defaultdict
 import hashlib
-import json
+from pack_english import decks
 from pathlib import Path
 import re
 
-ASSETS = Path(__file__).resolve().parents[1] / "app/src/main/assets"
 DICTIONARY_SHA256 = "81917843c7f44ce2b094ac63873c2c7a4cf802040792c455ba3ca406891c3d22"
 
 # One broad rhotic reading per sense. The vowels in fleece and goose are
@@ -150,31 +149,22 @@ def main():
     for line in data.decode().splitlines():
         word, *phones = line.split("#")[0].split()
         entries[word.split("(")[0]].append(phones)
-    cards = json.loads((ASSETS / "content.json").read_text(encoding="utf-8"))
-    terms = [card["term"] for card in cards if card.get("pos")]
-    tokens = {w for term in terms for w in term.lower().split()}
-    missing = tokens - entries.keys() - READING.keys()
-    if missing: parser.error(f"Missing readings: {sorted(missing)}")
-    if len(terms) != 1000 or len(set(terms)) != len(terms):
-        parser.error("Changed deck size or repeated entry. Review the deck before generating.")
-    result = {term: generate(term, entries) for term in terms}
-    nuclei = re.compile(r"aɪ|aʊ|oʊ|eɪ|ɔɪ|[iɪɛæɑɔʌəʊuɝɚ]")
-    for term, row in result.items():
-        if len(term.split()) != len(row.split()):
-            parser.error(f"Check IPA word boundaries for {term}: {row}")
-        for word in row.split():
-            # One primary stress per polysyllable. Omit marks on monosyllables.
-            syllables = len(nuclei.findall(word))
-            if not syllables or word.count("ˈ") != int(syllables > 1):
-                parser.error(f"Check IPA stress for {term}: {row}")
-    rows = "".join(f"{term}\t{reading}\n" for term, reading in result.items())
-    out = ASSETS / "pronunciation.tsv"
-    if args.check:
-        if out.read_text(encoding="utf-8") != rows: parser.error("Stale pronunciation.tsv")
-    else:
-        out.write_text(rows, encoding="utf-8")
-    print(f"Verified {len(terms)} US IPA transcriptions")
+    # IPA in the vocabulary files is authoritative. Show differences for
+    # manual review, never replace sense-specific readings from the dictionary.
+    count=0
+    for course,rows in decks():
+        for card in rows:
+            term=card["term"]
+            reading=card["ipa"]
+            if not reading or len(term.split())!=len(reading.split()):
+                parser.error(f"Missing reading: {course['id']} {term}")
+            count+=1
+            try: candidate=generate(term,entries)
+            except (KeyError,IndexError): candidate="(no entry)"
+            if candidate!=reading and not args.check:
+                print(course['id'],term,reading,candidate,sep="\t")
+    print(f"Checked {count} IPA transcriptions")
 
 
-if __name__ == "__main__":
+if __name__=="__main__":
     main()

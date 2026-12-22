@@ -4,18 +4,14 @@ import android.content.*;
 import android.content.pm.*;
 import android.provider.Settings;
 import android.telecom.TelecomManager;
-import org.json.*;
-import java.io.*;
-import java.nio.charset.StandardCharsets;
+import cn.step.learn.EnglishPacks.Pack;
 import java.time.LocalDate;
 import java.util.*;
 import cn.step.learn.Round.Card;
 
 final class Store {
-    // Indices 0..3 are already present on users' devices. Append new topics only.
-    static final String[] KEYS = {"daily","travel","work","idiom","chat","help","team","feel"};
-    static final String[] TOPICS = {"日常英语","旅行英语","职场英语","常用成语",
-            "邀约与闲聊","求助与办事","讨论与协作","感受与回应"};
+    // The previous numeric choices are only used to suggest a pack on upgrade.
+    private static final String[] LEGACY={"daily","travel","work",null,"chat","help","team","feel"};
     static final String[] MODES={"看词选义","例句填空","混合练习"};
     static int quizMode(Context c) { return prefs(c).getInt("quizMode",Round.MIXED); }
     static int position(Context c,String topic) {
@@ -32,7 +28,6 @@ final class Store {
         }
         return p.getInt("at_"+topic,0);
     }
-    private static List<Card> bank;
     private static SharedPreferences prefs(Context c) {
         return c.getSharedPreferences("study", Context.MODE_PRIVATE);
     }
@@ -40,7 +35,27 @@ final class Store {
     static Set<String> targets(Context c) { return new HashSet<>(prefs(c).getStringSet("targets", Collections.emptySet())); }
     static int minutes(Context c) { return Visits.minutes(prefs(c).getInt("minutes",Visits.DEFAULT_MINUTES)); }
     static int count(Context c) { return prefs(c).getInt("count", 3); }
-    static int topic(Context c) { return prefs(c).getInt("topic", 0); }
+    static Pack pending(Context c) {
+        SharedPreferences p=prefs(c);
+        String selected=p.getString("englishPack",null);
+        if (selected!=null) {
+            Pack pack=EnglishPacks.get(c,selected);
+            return pack.present() ? null : pack;
+        }
+        // The pre-1.5 cursor migration also writes zeroes on a fresh install.
+        boolean practicedDaily=p.getInt("at_daily",0)>0 || !p.getStringSet("errors",Collections.emptySet()).isEmpty();
+        int old=p.getInt("topic",practicedDaily ? 0 : -1);
+        return old>=0 && old<LEGACY.length && LEGACY[old]!=null ? EnglishPacks.get(c,LEGACY[old]) : null;
+    }
+    static Pack current(Context c) {
+        Pack pack=EnglishPacks.get(c,prefs(c).getString("englishPack",EnglishPacks.CORE));
+        return pack.present() ? pack : EnglishPacks.get(c,EnglishPacks.CORE);
+    }
+    static boolean choose(Context c,Pack pack) {
+        if (pack.lesson(c)==null) return false;
+        prefs(c).edit().putString("englishPack",pack.id).apply();
+        return true;
+    }
     static boolean enabled(Context c) { return prefs(c).getBoolean("enabled", true); }
 
     // Preserve the per-app deadlines recorded by previous versions on this boot.
@@ -96,7 +111,6 @@ final class Store {
         try { return pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString(); }
         catch (PackageManager.NameNotFoundException e) { return pkg; }
     }
-    static String topicName(String key) { return TOPICS[Arrays.asList(KEYS).indexOf(key)]; }
 
     static Set<String> exclusions(Context c) {
         Set<String> skip = new HashSet<>(Arrays.asList(c.getPackageName(), "android",
@@ -115,56 +129,63 @@ final class Store {
     }
     static boolean allowed(Context c, String pkg) { return !exclusions(c).contains(pkg); }
 
-    static synchronized List<Card> cards(Context c) {
-        if (bank != null) return bank;
-        List<Card> all = new ArrayList<>();
-        Map<String,String> ipa = new HashMap<>();
-        try (BufferedReader in = new BufferedReader(new InputStreamReader(
-                c.getAssets().open("pronunciation.tsv"), StandardCharsets.UTF_8))) {
-            String line;
-            while ((line = in.readLine()) != null) {
-                int tab = line.indexOf('\t');
-                if (tab > 0) ipa.put(line.substring(0,tab),line.substring(tab+1));
+    static Set<String> errors(Context c) {
+        SharedPreferences p=prefs(c);
+        if (!p.contains("englishErrors")) {
+            // Old mistakes contain only terms. Resolve them before optional packs are downloaded.
+            Set<String> converted=new HashSet<>();
+            for (String text:p.getStringSet("errors",Collections.emptySet())) {
+                String id=EnglishPacks.oldTopic(c,text);
+                if (id!=null) converted.add(id+":"+text);
             }
-        } catch (IOException unavailable) { /* A missing annotation must never prevent a lesson. */ }
-        try (BufferedReader in = new BufferedReader(new InputStreamReader(
-                c.getAssets().open("content.json"), StandardCharsets.UTF_8))) {
-            StringBuilder json = new StringBuilder();
-            String line;
-            while ((line = in.readLine()) != null) json.append(line);
-            JSONArray array = new JSONArray(json.toString());
-            for (int i = 0; i < array.length(); i++) {
-                JSONObject row = array.getJSONObject(i);
-                all.add(new Card(row.getString("topic"), row.getString("term"),
-                    row.getString("meaning"), row.getString("example"), row.getString("translation"),
-                    row.optString("pos"),row.optString("cue",row.optString("collocation")),
-                    row.optString("cueZh",row.optString("gloss")),row.optString("excludeGroup"),
-                    ipa.getOrDefault(row.getString("term"),"")));
-            }
-        } catch (IOException | JSONException error) { throw new IllegalStateException("题库损坏", error); }
-        return bank = Collections.unmodifiableList(all);
+            p.edit().putStringSet("englishErrors",converted).apply();
+        }
+        return new HashSet<>(p.getStringSet("englishErrors",Collections.emptySet()));
     }
-
-    static Set<String> errors(Context c) { return new HashSet<>(prefs(c).getStringSet("errors", Collections.emptySet())); }
-    static void mark(Context c, String term) {
-        Set<String> errors = errors(c);
-        errors.add(term);
-        prefs(c).edit().putStringSet("errors", errors).apply();
+    static void mark(Context c,Card card) {
+        Set<String> errors=errors(c);
+        errors.add(card.key());
+        prefs(c).edit().putStringSet("englishErrors",errors).apply();
+    }
+    static int mistakes(Set<String> errors,Pack pack) {
+        int count=0;
+        String prefix=pack.id+":";
+        for (String key:errors) if (key.startsWith(prefix)) count++;
+        return count;
+    }
+    static List<Card> reviewBank(Context c,Set<String> errors) {
+        List<Card> all=new ArrayList<>();
+        for (Pack pack:EnglishPacks.all(c)) {
+            if (mistakes(errors,pack)==0) continue;
+            EnglishPacks.Lesson lesson=pack.lesson(c);
+            if (lesson!=null) all.addAll(lesson.cards);
+        }
+        return all;
     }
     static Round start(Context c, boolean review) {
-        List<Card> all = cards(c);
-        String topic = KEYS[topic(c)];
-        Set<String> wrong = errors(c);
-        List<Card> pool = new ArrayList<>();
-        for (Card card : all)
-            if (review ? wrong.contains(card.term) : topic.equals(card.topic)) pool.add(card);
-        Random random = new Random();
-        if (review) Collections.shuffle(pool, random);
-        int n = Math.min(count(c), pool.size());
-        int pos = review ? 0 : position(c,topic);
-        List<Card> selected = new ArrayList<>();
-        for (int i = 0; i < n; i++) selected.add(pool.get((pos + i) % pool.size()));
-        return new Round(all, selected, random, pos,quizMode(c));
+        List<Card> pool=new ArrayList<>(), all;
+        int pos=0;
+        Random random=new Random();
+        if (review) {
+            Set<String> wrong=errors(c);
+            all=reviewBank(c,wrong);
+            for (Card card:all) if (wrong.contains(card.key())) pool.add(card);
+            Collections.shuffle(pool,random);
+        } else {
+            Pack active=current(c);
+            EnglishPacks.Lesson lesson=active.lesson(c);
+            if (lesson==null) {
+                active=EnglishPacks.get(c,EnglishPacks.CORE);
+                lesson=active.lesson(c);
+            }
+            all=lesson.cards;
+            pool.addAll(all);
+            pos=position(c,active.id);
+        }
+        int n=Math.min(count(c),pool.size());
+        List<Card> selected=new ArrayList<>();
+        for (int i=0;i<n;i++) selected.add(pool.get((pos+i)%pool.size()));
+        return new Round(all,selected,random,pos,quizMode(c));
     }
 
     static int today(Context c, String key) {
@@ -187,8 +208,8 @@ final class Store {
         } else {
             Set<String> errors = errors(c);
             for (Card card : round.cards)
-                if (!round.missed.contains(card.term)) errors.remove(card.term);
-            edit.putStringSet("errors", errors);
+                if (!round.missed.contains(card.key())) errors.remove(card.key());
+            edit.putStringSet("englishErrors", errors);
         }
         edit.putLong("day",day).putInt("streak",streak)
             .putInt("rounds",today(c,"rounds") + 1)

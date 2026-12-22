@@ -2,13 +2,12 @@
 import argparse
 import concurrent.futures
 import hashlib
-import json
+from pack_english import decks, lines as texts, pack
 import re
 import subprocess
 import time
 from pathlib import Path
 
-ASSETS = Path(__file__).resolve().parents[1] / "app/src/main/assets"
 SENTENCE_VOICE, TERM_VOICE = "af_heart", "af_bella"
 
 
@@ -111,42 +110,32 @@ def main():
     parser.add_argument("model", type=Path, help="Folder containing Kokoro v1.0 ONNX and voices")
     parser.add_argument("cache", type=Path)
     parser.add_argument("--workers", type=int, default=4)
-    group = parser.add_mutually_exclusive_group()
-    group.add_argument("--sentences-only",action="store_true",help="Warm cache without writing the pack")
-    group.add_argument("--terms-only",action="store_true",help="Warm cache without writing the pack")
-    args = parser.parse_args()
-    args.cache.mkdir(parents=True, exist_ok=True)
-    data = json.loads((ASSETS / "content.json").read_text())
-    texts = list(dict.fromkeys(c[key] for c in data if c.get("pos")
-                             for key in ("term", "example", "cue") if key in c))
-    terms = {c["term"] for c in data if c.get("pos")}
-    lines = [s for s in texts if s not in terms]
-    phones = {} if args.terms_only else sentence_phones(lines)
-    if not args.sentences_only:
-        ipa = dict(row.split("\t") for row in (ASSETS/"pronunciation.tsv").read_text().splitlines())
-        phones.update({term:term_phones(ipa[term]) for term in texts if term in terms})
-    jobs = {}
-    for text in phones:
-        name,speed = (TERM_VOICE,0.91) if text in terms else (SENTENCE_VOICE,0.96)
-        key = hashlib.sha256(f"{name}|{text}|{phones[text]}|{speed}".encode()).hexdigest()
-        jobs[text] = (text,phones[text],name,speed,args.cache/(key+".ogg"))
-    todo = [j for j in jobs.values() if not j[-1].exists()]
-    start = time.monotonic()
-    print(f"Creating {len(todo)} clips, {len(jobs)-len(todo)} cached",flush=True)
-    with concurrent.futures.ProcessPoolExecutor(max_workers=args.workers, initializer=init,
-                                                initargs=(args.model,)) as pool:
-        for i, size in enumerate(pool.map(make,todo),1):
-            if i % 50 == 0 or i == len(todo):
-                print(i,len(todo),round(time.monotonic()-start,1),flush=True)
-    if args.sentences_only or args.terms_only:
-        return
-    with (ASSETS/"speech.ogg").open("wb") as pack, (ASSETS/"speech.tsv").open("w", encoding="utf-8") as index:
-        for text in texts:
-            blob = jobs[text][-1].read_bytes()
-            assert blob.startswith(b"OggS") and b"OpusHead" in blob[:64]
-            index.write(f"{pack.tell()}\t{len(blob)}\t{text}\n")
-            pack.write(blob)
+    args=parser.parse_args()
+    args.cache.mkdir(parents=True,exist_ok=True)
+    lessons=list(decks())
+    sentences=list(dict.fromkeys(c[k] for _,rows in lessons for c in rows for k in ("example","cue") if k in c))
+    pronunciations=sentence_phones(sentences)
+    locations,missing={},{}
+    for course,rows in lessons:
+        readings={c["term"]:term_phones(c["ipa"]) for c in rows}
+        for text in texts(rows):
+            if text in readings:
+                phones,name,speed=readings[text],TERM_VOICE,0.91
+            else:
+                phones,name,speed=pronunciations[text],SENTENCE_VOICE,0.96
+            digest=hashlib.sha256(f"{name}|{text}|{phones}|{speed}".encode()).hexdigest()
+            path=args.cache/(digest+".ogg")
+            locations[(course["id"],text)]=path
+            if not path.exists(): missing[path]=(text,phones,name,speed,path)
+    print(f"Creating {len(missing)} clips",flush=True)
+    start=time.monotonic()
+    if missing:
+        with concurrent.futures.ProcessPoolExecutor(max_workers=args.workers,initializer=init,
+                                                    initargs=(args.model,)) as pool:
+            for i,_ in enumerate(pool.map(make,missing.values()),1):
+                if i%50==0: print(i,len(missing),round(time.monotonic()-start,1),flush=True)
+    pack(lambda course,text:locations[(course,text)].read_bytes())
 
 
-if __name__ == "__main__":
+if __name__=="__main__":
     main()

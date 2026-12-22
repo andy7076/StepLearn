@@ -12,6 +12,7 @@ import android.widget.*;
 import java.util.*;
 
 import static cn.step.learn.Ui.*;
+import cn.step.learn.EnglishPacks.Pack;
 
 public final class MainActivity extends Activity {
     private Ui u;
@@ -25,7 +26,11 @@ public final class MainActivity extends Activity {
     private boolean pinsKnown, resumed, expanded;
     private int pinQuery;
     private String requestedPin, guideFor;
-    private enum Page { HOME, APPS, REVIEW, PRACTICE }
+    private enum Page { HOME, APPS, REVIEW, PRACTICE, PACKS }
+    private int packTab;
+    private ScrollView packList;
+    private Thread downloading;
+    private Dialog progressDialog;
 
     @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -129,12 +134,14 @@ public final class MainActivity extends Activity {
     }
 
     @Override protected void onDestroy() {
+        cancelPack();
         updates.dispose();
         if (practice != null) practice.dispose();
         super.onDestroy();
     }
 
     private LinearLayout page(Page which) {
+        if (which!=Page.PACKS) packList=null;
         if (practice != null) {
             practice.dispose();
             practice = null;
@@ -171,15 +178,20 @@ public final class MainActivity extends Activity {
         toggle(b,"打开前答题",enabled ? "仅从学习图标打开时生效" : "已暂停，点学习图标将直接打开应用",enabled,
                 on->{Store.enable(this,on);home();});
         u.line(b,16);
-        value(row(b,"book","学习内容",0xffe3f1ff,0xff3971aa,this::chooseTopic), Store.TOPICS[Store.topic(this)],MUTED);
+        Pack active=Store.current(this);
+        value(row(b,"book","英语词库",0xffe3f1ff,0xff3971aa,this::chooseTopic),active.title,GREEN);
+        Pack pending=Store.pending(this);
+        if (pending!=null) {
+            String action=pending.present() ? "点此继续学习" : "下载后可继续学习";
+            TextView hint=u.add(b,u.pad(u.text("上次学的「"+pending.title+"」已保留进度，"+action+"。",14,GREEN,true),16,12),0);
+            u.tap(hint,MINT,16,()->{ if (pending.present()) choosePack(pending); else packDetails(pending); });
+        }
         u.line(b,65);
         value(row(b,"cards","每次学习",0xfffff0d6,0xffa9631d,this::chooseCount),Store.count(this)+" 个",MUTED);
         u.line(b,65);
-        if (!"idiom".equals(Store.KEYS[Store.topic(this)])) {
-            value(row(b,"notes","英语题型",0xfff0eafd,0xff7759ac,this::chooseMode),
+        value(row(b,"notes","英语题型",0xfff0eafd,0xff7759ac,this::chooseMode),
                     Store.MODES[Store.quizMode(this)],MUTED);
-            u.line(b,65);
-        }
+        u.line(b,65);
         int min = Store.minutes(this);
         value(row(b,"time","免测时长",0xfffce7e4,0xffc05847,this::chooseMinutes),min+" 分钟",MUTED);
         section(body,"更多");
@@ -438,19 +450,30 @@ public final class MainActivity extends Activity {
             u.add(body,u.center(u.text("测验中答错的词会自动收录在这里。",14,MUTED,false)),11);
             u.add(u.footer(page),u.button("开始练习",()->practice(false)),0);
         } else {
-            int n = Math.min(Store.count(this),errors.size());
+            List<Round.Card> available=new ArrayList<>();
+            for (Round.Card item:Store.reviewBank(this,errors))
+                if (errors.contains(item.key())) available.add(item);
+            int n=Math.min(Store.count(this),available.size());
             TextView tip = u.add(body,u.text("共 "+errors.size()+" 个错题。复习时一次答对，就会从这里移除。",14,MUTED,false),16);
             tip.setLineSpacing(u.d(3),1);
-            for (Round.Card item : Store.cards(this)) if (errors.contains(item.term)) {
+            for (Pack pack:EnglishPacks.all(this)) {
+                int missing=Store.mistakes(errors,pack);
+                if (missing==0 || pack.present()) continue;
+                LinearLayout get=u.pad(card(body),16,14);
+                u.add(get,u.text(pack.title+"  ·  "+missing+" 个错题",16,INK,true),0);
+                u.add(get,u.text("下载词包后可复习  ·  "+pack.sizeText(),14,GREEN,true),6);
+                u.tap(get,WHITE,20,()->packDetails(pack));
+            }
+            for (Round.Card item:available) {
                 LinearLayout entry = u.pad(card(body),18,15);
                 LinearLayout row = u.add(entry,u.row(),0);
                 u.flex(row,u.text(item.term,item.term.length()>17 ? 17:20,INK,true));
                 u.gap(row,8);
-                u.fit(row,u.chip(Store.topicName(item.topic),GREEN,MINT));
+                u.fit(row,u.chip(EnglishPacks.get(this,item.topic).title,GREEN,MINT));
                 if (!item.ipa.isEmpty()) u.add(entry,u.text("美式  /"+item.ipa+"/",15,MUTED,false),6);
                 u.add(entry,u.text(item.meaning,15,MUTED,false),6);
             }
-            u.add(u.footer(page),u.button("复习 "+n+" 个错题",()->practice(true)),0);
+            if (n>0) u.add(u.footer(page),u.button("复习 "+n+" 个错题",()->practice(true)),0);
         }
     }
     private void practice(boolean review) {
@@ -500,7 +523,7 @@ public final class MainActivity extends Activity {
     private void about() {
         Sheet sheet = new Sheet("先学一下 · StepLearn",
                 "只有从带书本标记的桌面图标进入才会先答题。原应用仍可直接打开。学习不需要联网，也不在后台监测其他应用。"
-                +"\n\n学习记录、应用名单和错题只保存在本机。手动检查或下载更新时才会连接发布站点，安装前会核验安装包和签名。");
+                +"\n\n学习记录、应用名单和错题只保存在本机。仅在你下载词包或检查、下载更新时联网。词包会校验完整性，下载后可离线学习。");
         sheet.action("打开项目主页",()->{
             try { startActivity(new Intent(Intent.ACTION_VIEW,android.net.Uri.parse(UpdateSources.home()))); }
             catch (ActivityNotFoundException | SecurityException ex) {
@@ -521,33 +544,188 @@ public final class MainActivity extends Activity {
         }
         sheet.show();
     }
+    private static final String[] TABS={"按年级","考试","场景","已下载"};
+
+    private int tab(Pack p) {
+        if ("大学与考试".equals(p.group)) return 1;
+        if ("场景词汇".equals(p.group) || "口语对话".equals(p.group)) return 2;
+        return 0;
+    }
     private void chooseTopic() {
-        Sheet sheet=new Sheet("学习内容","每个主题单独记录进度，切换后可接着学。");
-        int[] counts=new int[Store.KEYS.length];
-        for (Round.Card item:Store.cards(this)) {
-            int index=Arrays.asList(Store.KEYS).indexOf(item.topic);
-            if (index>=0) counts[index]++;
+        Pack previous=Store.pending(this);
+        library(tab(previous==null?Store.current(this):previous),0);
+    }
+    private void library(int which,int offset) {
+        packTab=which;
+        LinearLayout page=page(Page.PACKS);
+        header(page,"英语词库");
+        LinearLayout bar=u.add(page,u.row(),0);
+        bar.setPadding(u.d(18),u.d(6),u.d(18),u.d(4));
+        for (int i=0;i<TABS.length;i++) {
+            int index=i;
+            boolean selected=i==which;
+            TextView t=u.flex(bar,u.center(u.text(TABS[i],15,selected?WHITE:MUTED,true)));
+            t.setMinHeight(u.d(42)); t.setSelected(selected);
+            u.tap(t,selected?GREEN:Color.TRANSPARENT,16,()->library(index,0));
         }
-        int[] order={4,5,6,7,0,1,2,3};
-        for (int id:order) {
-            if (id==4 || id==0 || id==3) {
-                String group=id==4 ? "口语对话" : id==0 ? "场景词汇" : "中文";
-                u.add(sheet.body,u.text(group,14,MUTED,true),id==4?2:15);
+        LinearLayout body=u.scroll(page);
+        ScrollView scroll=(ScrollView)body.getParent();
+        packList=scroll;
+        Pack active=Store.current(this);
+        LinearLayout summary=u.add(body,u.pad(u.row(),16,15),12);
+        summary.setBackground(u.box(MINT,20));
+        u.add(summary,u.tile("book",GREEN,WHITE),45,45,0,0);
+        u.gap(summary,12);
+        LinearLayout summaryText=u.flex(summary,u.col());
+        u.add(summaryText,u.text("正在学  ·  "+active.title,16,GREEN,true),0);
+        int at=Store.position(this,active.id);
+        String progress=at>=active.count?"第 "+(1+at/active.count)+" 轮  ·  ":"已学 ";
+        u.add(summaryText,u.text(progress+(at%active.count)+" / "+active.count+
+                (active.builtIn()?"  ·  内置":"  ·  已下载"),13,MUTED,false),5);
+        u.glyph(summary,"next",GREEN,16);
+        u.tap(summary,MINT,20,()->packDetails(active));
+        String[] tips={"按建议难度分级，可从任意年级开始。",
+                "按备考主题精选，含常用词形和双语例句，不覆盖完整考纲。",
+                "从生活场景学用词，或跟读对话练回应。","点「使用」切换词库。点词库名称可查看进度或移除下载。"};
+        u.add(body,u.text(tips[which],14,MUTED,false),15).setLineSpacing(u.d(3),1);
+        String group="";
+        LinearLayout list=null;
+        for (Pack p:EnglishPacks.all(this)) {
+            boolean local=p.present();
+            if (which==3 ? !local : tab(p)!=which) continue;
+            String section=which==3?"本机词库":p.group;
+            if (!group.equals(section)) {
+                group=section;
+                section(body,section);
+                list=card(body);
+            } else u.line(list,16);
+            boolean chosen=p==active;
+            LinearLayout row=u.add(list,u.pad(u.row(),15,13),0);
+            LinearLayout labels=u.flex(row,u.col());
+            u.add(labels,u.text(p.title,16,INK,true),0);
+            u.add(labels,u.text(p.count+" 条  ·  "+p.hint,13,MUTED,false),5).setLineSpacing(u.d(2),1);
+            u.gap(row,7);
+            if (chosen) {
+                u.fit(row,u.chip("使用中",GREEN,MINT));
+            } else if (local) {
+                TextView use=u.fit(row,u.pad(u.center(u.text("使用",15,WHITE,true)),17,11));
+                use.setMinHeight(u.d(44));
+                use.setContentDescription("使用"+p.title);
+                u.tap(use,GREEN,15,()->choosePack(p));
+            } else {
+                LinearLayout get=u.fit(row,u.pad(u.col(),9,6));
+                get.setGravity(Gravity.CENTER_HORIZONTAL);
+                LinearLayout download=u.fit(get,u.row());
+                u.glyph(download,"download",GREEN,16); u.gap(download,3);
+                u.fit(download,u.text("下载",14,GREEN,true));
+                u.add(get,u.center(u.text(p.sizeText(),11,GREEN,false)),3);
+                get.setContentDescription("下载"+p.title+" "+p.sizeText());
+                u.tap(get,MINT,15,()->downloadPack(p));
             }
-            boolean selected=Store.topic(this)==id;
-            int n=counts[id], at=Store.position(this,Store.KEYS[id]);
-            String unit=id>=4?" 组":id==3?" 个":" 条";
-            String progress=at==0 ? n+unit : at>=n ? "复习中  ·  "+n+unit : "已学 "+at+" / "+n;
-            LinearLayout line=u.add(sheet.body,u.pad(u.row(),14,8),6);
-            u.flex(line,u.text(Store.TOPICS[id],16,selected?GREEN:INK,true));
-            u.fit(line,u.text(progress,13,selected?GREEN:MUTED,false));
-            u.gap(line,9);
-            u.glyph(line,selected?"check":"next",selected?GREEN:0xff96a49d,17);
-            line.setMinimumHeight(u.d(50));
-            line.setSelected(selected);
-            u.tap(line,selected?MINT:BG,15,()->{Store.set(this,"topic",id);sheet.dialog.dismiss();home();});
+            u.tap(row,Color.TRANSPARENT,18,()->packDetails(p));
         }
+        u.add(body,u.center(u.text("含美式音标与发音  ·  下载后可离线使用",13,MUTED,false)),18);
+        if (offset>0) scroll.post(()->scroll.scrollTo(0,offset));
+    }
+    private void choosePack(Pack p) {
+        if (Store.choose(this,p)) home();
+        else {
+            Toast.makeText(this,"词包不可用，请重新下载。",Toast.LENGTH_LONG).show();
+            library(tab(p),0);
+        }
+    }
+    private void refreshLibrary() {
+        if (current==Page.PACKS) library(packTab,packList.getScrollY());
+        else if (current==Page.REVIEW) review();
+        else if (current==Page.HOME) home();
+    }
+    private void packDetails(Pack p) {
+        int pos=Store.position(this,p.id);
+        boolean active=Store.current(this)==p;
+        int wrong=Store.mistakes(Store.errors(this),p);
+        String progress=pos==0?"尚未开始":pos>=p.count?"第 "+(1+pos/p.count)+" 轮，已学 "+(pos%p.count)+" 条":"已学 "+pos+" 条";
+        String detail=p.hint+"\n共 "+p.count+" 条  ·  "+progress+(wrong>0?"  ·  "+wrong+" 个错题":"");
+        if (!p.present()) {
+            Sheet sheet=new Sheet(p.title,detail+"\n\n包含美式音标、双语例句和离线发音。");
+            sheet.action("下载词包  ·  "+p.sizeText(),()->downloadPack(p),true);
+            sheet.show();
+            return;
+        }
+        Sheet sheet=new Sheet(p.title,detail);
+        if (!active) sheet.action("使用这个词库",()->choosePack(p),true);
+        else {
+            sheet.action("自由练习",()->practice(false),true);
+            if (Store.pending(this)!=null)
+                sheet.action("继续用核心基础，不再提醒",()->choosePack(p),false);
+        }
+        if (!p.builtIn()) sheet.action("移除下载",()->{
+            Sheet confirm=new Sheet("移除「"+p.title+"」？","学习进度和错题会保留，重新下载即可继续。"+
+                    (active?"当前词库将切回「核心基础」。":""));
+            confirm.action("确认移除",()->{
+                if (p.remove()) {
+                    if (active || Store.pending(this)==p)
+                        Store.choose(this,EnglishPacks.get(this,EnglishPacks.CORE));
+                } else Toast.makeText(this,"移除失败，请稍后重试",Toast.LENGTH_SHORT).show();
+                refreshLibrary();
+            },true);
+            confirm.action("取消",()->{},false);
+            confirm.show();
+        },false);
         sheet.show();
+    }
+
+    private void cancelPack() {
+        Thread currentDownload=downloading;
+        downloading=null;
+        if (currentDownload!=null) currentDownload.interrupt();
+        if (progressDialog!=null) progressDialog.dismiss();
+        progressDialog=null;
+    }
+    private void downloadPack(Pack pack) {
+        if (downloading!=null) return;
+        boolean fromReview=current==Page.REVIEW;
+        Sheet sheet=new Sheet("下载「"+pack.title+"」",pack.count+" 条  ·  "+pack.sizeText()+"  ·  含离线发音");
+        ProgressBar bar=u.add(sheet.body,new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal),MATCH,9,0,8);
+        TextView percent=u.add(sheet.body,u.center(u.text("正在连接…",14,MUTED,true)),9);
+        sheet.action("取消下载",this::cancelPack,false);
+        progressDialog=sheet.dialog;
+        sheet.dialog.setOnCancelListener(dialog->cancelPack());
+        sheet.show();
+        Context app=getApplicationContext();
+        downloading=new Thread(()->{
+            Thread task=Thread.currentThread();
+            boolean ok=false;
+            try {
+                EnglishPacks.download(app,pack,n->runOnUiThread(()->{
+                    if (downloading!=task) return;
+                    bar.setProgress(n);
+                    percent.setText(n==100?"正在校验…":n+"%");
+                }));
+                ok=true;
+            } catch (java.io.IOException | RuntimeException unavailable) { /* Present a retry action below. */ }
+            boolean done=ok;
+            runOnUiThread(()->{
+                if (downloading!=task || isFinishing() || isDestroyed()) return;
+                downloading=null;
+                progressDialog=null;
+                sheet.dialog.dismiss();
+                refreshLibrary();
+                if (!done) {
+                    Sheet error=new Sheet("词包下载失败","请检查网络和存储空间后重试。当前词库、进度和错题不受影响。");
+                    error.action("重新下载",()->downloadPack(pack),true);
+                    error.action("稍后再试",()->{},false);
+                    error.show();
+                } else if (fromReview) {
+                    Toast.makeText(this,"已下载，可以复习了",Toast.LENGTH_SHORT).show();
+                } else {
+                    Sheet ready=new Sheet("「"+pack.title+"」已下载","可离线学习，切换词库不会丢失之前的进度。");
+                    ready.action("使用这个词库",()->choosePack(pack),true);
+                    ready.action("稍后使用",()->{},false);
+                    ready.show();
+                }
+            });
+        },"StepLearn-pack");
+        downloading.start();
     }
     private void chooseMode() {
         options("英语题型","看词选义考含义，填空题练习补全例句和对话。混合练习会交替出题。错题会用同一题型重考。",

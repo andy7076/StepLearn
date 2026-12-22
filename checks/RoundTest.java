@@ -12,7 +12,7 @@ public final class RoundTest {
     private static List<Card> bank() {
         List<Card> cards = new ArrayList<>();
         for (int i = 0; i < 9; i++) {
-            for (String topic : List.of("daily", "travel", "work", "idiom")) {
+            for (String topic : List.of("daily", "travel", "work", "core")) {
                 cards.add(new Card(topic, topic + i, topic + " meaning " + (i % 8), "", ""));
             }
         }
@@ -67,7 +67,7 @@ public final class RoundTest {
         assert round.correct() == right && first.equals(round.answer());
         assert round.passed() == passed;
         if (!right) {
-            missed.add(card.term);
+            missed.add(card.key());
             misses++;
         }
         assert round.missed.equals(missed);

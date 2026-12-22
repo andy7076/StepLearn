@@ -17,16 +17,14 @@ public final class VocabularyTest {
         Card c = new Card(f[0], f[1], f[2], f[3], f[4], f[5], f[6], f[7], f[8], f[9]);
         assert c.english() == !c.ipa.isBlank() : c.term;
         assert c.dialogue() == Set.of("chat", "help", "team", "feel").contains(c.topic) : c.term;
-        if (c.topic.equals("idiom")) {
-            assert !c.english() && c.termAt() == -1 && c.blank().isEmpty() : c.term;
-        } else {
-            assert c.english() && !c.context.isEmpty() && !c.contextZh.isEmpty() : c.term;
-            Pattern term = Pattern.compile("(?iu)(?<!\\p{L})" + Pattern.quote(c.term) + "(?!\\p{L})");
-            Matcher match = term.matcher(c.example);
-            assert match.find() && c.termAt() == match.start() : c.term;
-            assert c.blank().equals(match.replaceFirst("____")) : c.term;
-            assert !term.matcher(c.blank()).find() : c.term;
-        }
+        assert c.english() && !c.ipa.isBlank() && !c.translation.isBlank() : c.term;
+        assert c.context.isEmpty()==c.contextZh.isEmpty();
+        if (c.dialogue()) assert !c.context.isEmpty();
+        Pattern term = Pattern.compile("(?iu)(?<!\\p{L})" + Pattern.quote(c.term) + "(?!\\p{L})");
+        Matcher match = term.matcher(c.example);
+        assert match.find() && c.termAt() == match.start() : c.term;
+        assert c.blank().equals(match.replaceFirst("____")) : c.term;
+        assert !term.matcher(c.blank()).find() : c.term;
         return c;
     }
 
@@ -43,6 +41,7 @@ public final class VocabularyTest {
         Set<String> allowed = new HashSet<>(), preferred = new HashSet<>();
         for (Card other : bank) {
             if (other == c || !other.topic.equals(c.topic)) continue;
+            if (other.example.equals(c.example)) continue;
             if (!c.excludeGroup.isEmpty() && c.excludeGroup.equals(other.excludeGroup)) continue;
             String option = cloze ? other.term : other.meaning;
             allowed.add(option);
@@ -83,7 +82,7 @@ public final class VocabularyTest {
             assert !retry.containsKey(c) : c.term;
             retry.put(c, blank);
             answer(round, bank, false);
-            assert round.passed() == 0 && round.missed.contains(c.term) : c.term;
+            assert round.passed() == 0 && round.missed.contains(c.key()) : c.term;
         }
         for (Map.Entry<Card, Boolean> item : retry.entrySet()) {
             assert round.current() == item.getKey() : "Retry order changed at " + item.getKey().term;
@@ -115,7 +114,7 @@ public final class VocabularyTest {
 
     public static void main(String[] args) throws IOException {
         List<Card> bank = Files.readAllLines(Path.of(args[0])).stream().map(VocabularyTest::read).toList();
-        assert bank.size() == 1030;
+        assert bank.size() == 2600;
         checkExclusions(bank);
         for (int mode : List.of(Round.MEANING, Round.CLOZE, Round.MIXED)) review(bank, mode);
         System.out.printf("PASS: 3 quiz modes, %d first attempts and %d retries%n", bank.size()*3, bank.size()*3);

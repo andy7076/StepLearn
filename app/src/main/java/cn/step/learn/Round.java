@@ -36,6 +36,7 @@ final class Round {
         boolean dialogue() { return english() && ("chat".equals(topic) || "help".equals(topic)
                 || "team".equals(topic) || "feel".equals(topic)); }
         boolean english() { return !pos.isEmpty(); }
+        String key() { return topic + ":" + term; }
 
         // Use a complete word or phrase, even if a substring occurs earlier in the sentence.
         int termAt() {
@@ -110,7 +111,7 @@ final class Round {
     void submit(String choice) {
         if (phase != Phase.TEST || !options.contains(choice)) return;
         answer = choice;
-        if (!correct()) missed.add(current().term);
+        if (!correct()) missed.add(current().key());
         phase = Phase.FEEDBACK;
     }
 
@@ -133,6 +134,8 @@ final class Round {
         for (Card card : bank) {
             if (!card.topic.equals(question.topic) || card.meaning.equals(question.meaning)
                     || card.term.equalsIgnoreCase(question.term)) continue;
+            // Several new words are learned from the same bilingual example.
+            if (!question.example.isEmpty() && card.example.equals(question.example)) continue;
             // Some natural replies could both fit this cue. Never grade one against the other.
             if (!question.excludeGroup.isEmpty() && question.excludeGroup.equals(card.excludeGroup)) continue;
             String option = fill ? card.term : card.meaning;

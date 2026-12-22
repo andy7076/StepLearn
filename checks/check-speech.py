@@ -1,6 +1,8 @@
 """Validate each indexed Ogg Opus clip and optionally the exact assets in an APK."""
 
 import argparse
+import hashlib
+from pack_english import ASSETS, FILES, REMOTE, decks, lines, content, filename, legacy, LEGACY
 import json
 import struct
 import zipfile
@@ -8,7 +10,6 @@ import zlib
 from pathlib import Path
 
 
-ASSETS = Path(__file__).resolve().parents[1] / "app/src/main/assets"
 REVERSE = bytes(int(f"{n:08b}"[::-1], 2) for n in range(256))
 
 
@@ -49,15 +50,12 @@ def duration(clip, label):
     return seconds
 
 
-def main(apk):
-    cards = json.loads((ASSETS / "content.json").read_text(encoding="utf-8"))
-    positions = [card[key] for card in cards if card["topic"] != "idiom"
-                 for key in ("term", "example", "cue") if key in card]
-    texts = list(dict.fromkeys(positions))
-    check(len(positions) == 2400 and len(texts) == 2399, "unexpected text counts")
-    rows = (ASSETS / "speech.tsv").read_text(encoding="utf-8").splitlines()
+def verify(parts, cards):
+    positions = [card[key] for card in cards for key in ("term", "example", "cue") if key in card]
+    texts = lines(cards)
+    rows = parts["speech.tsv"].decode().splitlines()
     check(len(rows) == len(texts), "index must contain one row per distinct text")
-    pack = (ASSETS / "speech.ogg").read_bytes()
+    pack = parts["speech.ogg"]
     seen = set()
     cursor = 0
     seconds = 0.0
@@ -73,13 +71,42 @@ def main(apk):
         seconds += duration(clip.tobytes(), f"row {i} ({text})")
         cursor = stop
     check(cursor == len(pack), "trailing unindexed data")
+    return len(positions),len(rows),seconds
+
+
+def main(apk):
+    catalog = json.loads((ASSETS/'catalog.json').read_text())
+    check(len(catalog)==25 and len(set(p['id'] for p in catalog))==25,"missing courses")
+    lookups=set()
+    total=[0,0,0.]
+    for (course,rows),item in zip(decks(),catalog):
+        key=course["id"]
+        check(all(item[k]==v for k,v in course.items()) and len(rows)==item["count"], key)
+        if key in LEGACY:
+            ids=[legacy(r['term']) for r in rows]
+            check(ids==item['legacy'] and lookups.isdisjoint(ids), "Legacy mistake lookup: "+key)
+            lookups.update(ids)
+        if key=="core":
+            parts={name:(ASSETS/name).read_bytes() for name in FILES}
+        else:
+            file=REMOTE/filename(item)
+            check(file.stat().st_size==item['size'] and item['size']<8*1024*1024,key+" size")
+            check(hashlib.sha256(file.read_bytes()).hexdigest()==item["sha256"], key+" checksum")
+            with zipfile.ZipFile(file) as z:
+                check(tuple(z.namelist())==FILES, key+" zip structure")
+                parts={name:z.read(name) for name in FILES}
+        check(content(rows)==parts['content.json'],key+" differs from source")
+        for j,value in enumerate(verify(parts,rows)): total[j]+=value
+    check(len(lookups)==1000,"legacy English coverage")
     if apk:
         with zipfile.ZipFile(apk) as z:
             check(z.getinfo("assets/speech.ogg").compress_type == zipfile.ZIP_STORED,
                   "APK must store speech.ogg uncompressed for AssetManager.openFd")
-            for name in ("speech.ogg", "speech.tsv", "content.json", "pronunciation.tsv", "CMUdict-LICENSE.txt"):
-                check(z.read("assets/" + name) == (ASSETS / name).read_bytes(), f"APK mismatch: {name}")
-    print(f"PASS: {len(positions)} speech buttons, {len(rows)} clips, {seconds:.1f}s of Opus audio")
+            names={"assets/"+name for name in FILES+("catalog.json","CMUdict-LICENSE.txt","ECDICT-LICENSE.txt")}
+            check({n for n in z.namelist() if n.startswith("assets/")}==names,"Unexpected assets in APK")
+            for name in names:
+                check(z.read(name)==(ASSETS/name[7:]).read_bytes(),name)
+    print(f"PASS: core + 24 optional packs, {total[0]} speech buttons, {total[1]} indexed clips, {total[2]:.1f}s")
 
 
 if __name__ == "__main__":

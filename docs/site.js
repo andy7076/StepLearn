@@ -42,7 +42,7 @@ if (backup && copy) {
   });
 }
 
-// A local sample of the bundled vocabulary. No account, network or saved progress.
+// A local sample of the English packs. No account, network or saved progress.
 const lessons = [
   {
     word: "how's it going", meaning: "最近怎么样",
@@ -83,11 +83,15 @@ const lessons = [
     sentence: "What's first on the agenda?", translation: "会议议程的第一项是什么？",
     others: ["截止时间", "预算", "提案"]
   },
-  {
-    word: "循序渐进", meaning: "按步骤逐渐深入",
-    sentence: "练长跑要循序渐进，先从一公里开始。", translation: "",
-    others: ["从一件事类推到其他事", "事情没做完就放弃", "反复练习就能掌握窍门"]
-  }
+  {"word": "meet", "meaning": "见到", "sentence": "Nice to meet you.", "translation": "很高兴见到你。", "others": ["招待", "忘记", "带来"]},
+  {"word": "library", "meaning": "图书馆", "sentence": "Read a story in the library.", "translation": "在图书馆读个故事吧。", "others": ["实验室", "教室", "博物馆"]},
+  {"word": "confidence", "meaning": "信心", "sentence": "Don't let a mistake destroy your confidence.", "translation": "别让一次错误摧毁你的信心。", "others": ["习惯", "耐心", "责任"]},
+  {"word": "reflect", "meaning": "反映", "sentence": "These paintings reflect the influence of modern art.", "translation": "这些画反映了现代艺术的影响。", "others": ["吸收", "衡量", "建立"]},
+  {"word": "apply", "meaning": "申请", "sentence": "I plan to apply for a part-time job to cover my tuition.", "translation": "我计划申请一份兼职来支付学费。", "others": ["提供", "注册", "报销"]},
+  {"word": "undermine", "meaning": "削弱", "sentence": "A severe recession can undermine consumer confidence.", "translation": "严重的衰退会削弱消费者信心。", "others": ["强调", "证实", "预测"]},
+  {"word": "premise", "meaning": "前提", "sentence": "The argument rests on a premise that few would dispute.", "translation": "这一论证以一个很少有人会质疑的前提为基础。", "others": ["结论", "证据", "分歧"]},
+  {"word": "proportion", "meaning": "占比", "sentence": "The proportion of adults who cycle to work doubled over the period.", "translation": "这段时间骑车通勤的成年人比例翻了一番。", "others": ["峰值", "增长", "分布"]},
+  {"word": "predator", "meaning": "捕食者", "sentence": "The predator relies on speed to capture its prey.", "translation": "捕食者依靠速度捕获猎物。", "others": ["猎物", "栖息地", "物种"]}
 ];
 const term = document.getElementById('term');
 const meaning = document.getElementById('meaning');
