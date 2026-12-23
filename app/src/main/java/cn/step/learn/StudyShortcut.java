@@ -9,17 +9,10 @@ import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.content.pm.ShortcutInfo;
 import android.content.pm.ShortcutManager;
-import android.graphics.Bitmap;
-import android.graphics.Canvas;
-import android.graphics.Color;
-import android.graphics.Paint;
-import android.graphics.Path;
-import android.graphics.drawable.BitmapDrawable;
-import android.graphics.drawable.Drawable;
-import android.graphics.drawable.Icon;
 import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.PersistableBundle;
 import android.os.SystemClock;
 import android.text.TextUtils;
 import android.view.View;
@@ -35,6 +28,9 @@ import java.util.function.Consumer;
 /** Only edits shortcuts already pinned by this app. The launcher owns their positions. */
 public final class StudyShortcut {
     private static final String PREFIX = "study.";
+    private static final String ICON_REVISION = "iconRevision";
+    private static final int CURRENT_REVISION = 1;
+    private static final int UPDATE_BATCH = 6;
     private static final Handler main = new Handler(Looper.getMainLooper());
     private static final Executor worker = Executors.newSingleThreadExecutor(
             r -> new Thread(r,"StepLearn-shortcuts"));
@@ -82,14 +78,21 @@ public final class StudyShortcut {
                     if (!entry.getId().startsWith(PREFIX) || !entry.isEnabled() || entry.isImmutable()) continue;
                     String pkg = entry.getId().substring(PREFIX.length());
                     if (pkg.isEmpty()) continue;
-                    // Pausing lessons must never create a lookalike of the original icon.
-                    boolean study = targets.contains(pkg);
-                    String title = label(c,pkg,study);
-                    if (TextUtils.equals(title,entry.getShortLabel())) continue;
                     try {
-                        updates.add(shortcut(c,manager,pkg,study));
-                    } catch (PackageManager.NameNotFoundException missing) {
-                        // The target was uninstalled. Leave removal to the launcher.
+                        String title = label(c,pkg,targets.contains(pkg));
+                        PersistableBundle meta = entry.getExtras();
+                        // Older pins have the same label but still contain our old corner artwork.
+                        if (TextUtils.equals(title,entry.getShortLabel()) && meta != null
+                                && meta.getInt(ICON_REVISION) == CURRENT_REVISION) continue;
+                        updates.add(shortcut(c,manager,pkg,title));
+                    } catch (PackageManager.NameNotFoundException | RuntimeException missing) {
+                        // Missing app or unreadable icon: continue refreshing the other pins.
+                        continue;
+                    }
+                    // Bound bitmap memory. Throttled pins retain their old revision for the next sync.
+                    if (updates.size() == UPDATE_BATCH) {
+                        if (!manager.updateShortcuts(updates)) return;
+                        updates.clear();
                     }
                 }
                 if (!updates.isEmpty()) manager.updateShortcuts(updates);
@@ -110,13 +113,15 @@ public final class StudyShortcut {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION);
     }
 
-    private static ShortcutInfo shortcut(Context c,ShortcutManager manager,String pkg,boolean study)
+    private static ShortcutInfo shortcut(Context c,ShortcutManager manager,String pkg,String title)
             throws PackageManager.NameNotFoundException {
         int size = Math.min(manager.getIconMaxWidth(),manager.getIconMaxHeight());
+        PersistableBundle meta = new PersistableBundle();
+        meta.putInt(ICON_REVISION,CURRENT_REVISION);
         return new ShortcutInfo.Builder(c,PREFIX + pkg)
-                .setShortLabel(label(c,pkg,study))
-                .setIcon(Icon.createWithBitmap(appIcon(c.getPackageManager().getApplicationIcon(pkg),
-                        Math.max(48,Math.min(size,256)),study)))
+                .setShortLabel(title)
+                .setIcon(ShortcutIcon.create(c.getPackageManager(),pkg,size))
+                .setExtras(meta)
                 .setIntent(openIntent(c,pkg))
                 .build();
     }
@@ -193,10 +198,10 @@ public final class StudyShortcut {
                 return;
             }
             if (pinned(c,pkg)) {
-                failed(id,"桌面已有「"+label(c,pkg,true)+"」，请找左上角带绿色书本的图标。");
+                failed(id,"桌面已有「"+label(c,pkg,true)+"」，可按名称查找。");
                 return;
             }
-            ShortcutInfo shortcut = shortcut(c,manager,pkg,true);
+            ShortcutInfo shortcut = shortcut(c,manager,pkg,label(c,pkg,true));
             Confirmation pending = waiting.get();
             if (pending == null || pending.id != id) return;
             Intent result = new Intent(c,Pinned.class).putExtra("request",id);
@@ -222,50 +227,5 @@ public final class StudyShortcut {
             Confirmation pending = waiting.get();
             if (pending != null && pending.id == id) pending.finish(message);
         });
-    }
-
-    static Drawable preview(Context c,String pkg) {
-        try {
-            int size = Math.max(48,Math.min(256,Math.round(c.getResources().getDisplayMetrics().density*64)));
-            return new BitmapDrawable(c.getResources(),
-                    appIcon(c.getPackageManager().getApplicationIcon(pkg),size,true));
-        } catch (PackageManager.NameNotFoundException | RuntimeException unavailable) { return null; }
-    }
-
-    private static Bitmap appIcon(Drawable app, int size,boolean study) {
-        Bitmap bitmap = Bitmap.createBitmap(size,size,Bitmap.Config.ARGB_8888);
-        Canvas canvas = new Canvas(bitmap);
-        canvas.scale(size / 100f,size / 100f);
-        app.setBounds(7,7,97,97);
-        app.draw(canvas);
-
-        // Leave the lower right free for the launcher's own shortcut badge.
-        Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        paint.setColor(Color.WHITE);
-        canvas.drawCircle(25,25,24,paint);
-        paint.setColor(study ? Ui.GREEN : Ui.MUTED);
-        canvas.drawCircle(25,25,21,paint);
-        paint.setColor(Color.WHITE);
-        if (!study) {
-            paint.setStrokeWidth(4);
-            paint.setStrokeCap(Paint.Cap.ROUND);
-            canvas.drawLine(16,34,34,16,paint);
-            canvas.drawLine(17,16,34,16,paint);
-            canvas.drawLine(34,16,34,33,paint);
-            return bitmap;
-        }
-        Path pages = new Path();
-        pages.moveTo(11,15);
-        pages.quadTo(18,14,25,18);
-        pages.quadTo(32,14,39,15);
-        pages.lineTo(39,33);
-        pages.quadTo(32,32,25,36);
-        pages.quadTo(18,32,11,33);
-        pages.close();
-        canvas.drawPath(pages,paint);
-        paint.setColor(Ui.GREEN);
-        paint.setStrokeWidth(2.5f);
-        canvas.drawLine(25,17,25,37,paint);
-        return bitmap;
     }
 }

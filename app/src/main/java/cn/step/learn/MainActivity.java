@@ -208,14 +208,6 @@ public final class MainActivity extends Activity {
         u.add(u.footer(page),u.button("自由练习",()->practice(false)),0);
     }
 
-    private ImageView bookIcon(String pkg) {
-        ImageView icon=new ImageView(this);
-        android.graphics.drawable.Drawable preview=StudyShortcut.preview(this,pkg);
-        if (preview!=null) icon.setImageDrawable(preview);
-        else icon.setImageResource(R.mipmap.ic_launcher);
-        return icon;
-    }
-
     private void icons(LinearLayout body) {
         Set<String> selected=Store.targets(this);
         LinearLayout title=section(body,"桌面图标");
@@ -277,7 +269,7 @@ public final class MainActivity extends Activity {
         boolean present=pinned.contains(pkg);
         boolean missing=getPackageManager().getLaunchIntentForPackage(pkg)==null;
         LinearLayout line=u.add(list,u.pad(u.row(),15,10),0);
-        u.add(line,bookIcon(pkg),44,44,0,0);
+        u.add(line,u.appIcon(pkg),44,44,0,0);
         u.gap(line,12);
         LinearLayout words=u.flex(line,u.col());
         u.add(words,u.single(u.text(name,16,INK,true)),0);
@@ -325,11 +317,11 @@ public final class MainActivity extends Activity {
     private void organize(String pkg,boolean added) {
         String name=Store.label(this,pkg);
         Sheet sheet=new Sheet(added?"学习图标已添加":"如何收起原图标",
-                "先试用带书本标记的「先学·"+name+"」，确认能打开应用后，再整理桌面。");
+                "认准名称开头的「先学·」。先试用「先学·"+name+"」，确认能打开应用后再整理桌面。");
         LinearLayout icons=u.add(sheet.body,u.row(),2);
         exampleIcon(icons,u.appIcon(pkg),name,"移除原图标",false);
         u.gap(icons,12);
-        exampleIcon(icons,bookIcon(pkg),"先学·"+name,"保留学习图标",true);
+        exampleIcon(icons,u.appIcon(pkg),"先学·"+name,"保留学习图标",true);
         TextView tips=u.add(sheet.body,u.text("长按原图标，选择「移除」或「从桌面移除」。请勿选择「卸载」。",15,INK,true),18);
         tips.setLineSpacing(u.d(4),1);
         TextView detail=u.add(sheet.body,u.text("没有「移除」时，可把原图标收进文件夹。想恢复时，从文件夹或应用抽屉拖回主屏幕即可。",14,MUTED,false),12);
@@ -525,7 +517,7 @@ public final class MainActivity extends Activity {
 
     private void about() {
         Sheet sheet = new Sheet("先学一下 · StepLearn",
-                "只有从带书本标记的桌面图标进入才会先答题。原应用仍可直接打开。学习不需要联网，也不在后台监测其他应用。"
+                "只有从桌面的「先学·应用名」图标进入才会先答题。原应用仍可直接打开。学习不需要联网，也不在后台监测其他应用。"
                 +"\n\n学习记录、应用名单和错题只保存在本机。仅在你下载词包或检查、下载更新时联网。词包会校验完整性，下载后可离线学习。");
         sheet.action("打开项目主页",()->{
             try { startActivity(new Intent(Intent.ACTION_VIEW,android.net.Uri.parse(UpdateSources.home()))); }
