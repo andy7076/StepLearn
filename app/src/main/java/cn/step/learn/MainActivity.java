@@ -294,7 +294,7 @@ public final class MainActivity extends Activity {
         boolean present=pinned.contains(pkg);
         boolean available=getPackageManager().getLaunchIntentForPackage(pkg)!=null;
         Sheet sheet=new Sheet(name,!available ? "应用已卸载或不可用。移出列表后，可长按桌面上的快捷方式将它移除。" :
-                present ? "桌面图标名称为「先学·"+name+"」。要删除快捷方式，请在桌面长按它并选择「移除」。" :
+                present ? "学习图标与原应用同名。要删除快捷方式，请在桌面长按学习图标并选择「移除」。" :
                 "点「添加图标」并在桌面确认。原应用和数据都会保留。");
         if (!present && available)
             sheet.action("添加图标",()->addIcon(pkg),true);
@@ -317,11 +317,11 @@ public final class MainActivity extends Activity {
     private void organize(String pkg,boolean added) {
         String name=Store.label(this,pkg);
         Sheet sheet=new Sheet(added?"学习图标已添加":"如何收起原图标",
-                "认准名称开头的「先学·」。先试用「先学·"+name+"」，确认能打开应用后再整理桌面。");
+                "两个图标同名，右下角带小鸭子的是学习图标。如果桌面不显示角标，请在免测期外点开确认。");
         LinearLayout icons=u.add(sheet.body,u.row(),2);
         exampleIcon(icons,u.appIcon(pkg),name,"移除原图标",false);
         u.gap(icons,12);
-        exampleIcon(icons,u.appIcon(pkg),"先学·"+name,"保留学习图标",true);
+        exampleIcon(icons,u.appIcon(pkg),name,"保留学习图标",true);
         TextView tips=u.add(sheet.body,u.text("长按原图标，选择「移除」或「从桌面移除」。请勿选择「卸载」。",15,INK,true),18);
         tips.setLineSpacing(u.d(4),1);
         TextView detail=u.add(sheet.body,u.text("没有「移除」时，可把原图标收进文件夹。想恢复时，从文件夹或应用抽屉拖回主屏幕即可。",14,MUTED,false),12);
@@ -341,7 +341,14 @@ public final class MainActivity extends Activity {
         LinearLayout box=u.flex(parent,u.pad(u.col(),8,14));
         box.setGravity(Gravity.CENTER_HORIZONTAL);
         box.setBackground(u.box(keep?MINT:BG,18));
-        u.add(box,icon,54,54,0,0);
+        FrameLayout preview=u.add(box,new FrameLayout(this),54,54,0,0);
+        preview.addView(icon,new FrameLayout.LayoutParams(MATCH,MATCH));
+        if (keep) {
+            // Illustrate the launcher badge only in this guide. Never bake it into the shortcut.
+            ImageView badge=new ImageView(this);
+            badge.setImageResource(R.mipmap.ic_launcher);
+            preview.addView(badge,new FrameLayout.LayoutParams(u.d(21),u.d(21),Gravity.BOTTOM|Gravity.RIGHT));
+        }
         u.add(box,u.center(u.single(u.text(name,14,INK,true))),7);
         LinearLayout caption=u.add(box,u.row(),7);
         caption.setGravity(Gravity.CENTER);
@@ -517,7 +524,7 @@ public final class MainActivity extends Activity {
 
     private void about() {
         Sheet sheet = new Sheet("先学一下 · StepLearn",
-                "只有从桌面的「先学·应用名」图标进入才会先答题。原应用仍可直接打开。学习不需要联网，也不在后台监测其他应用。"
+                "从桌面上的学习图标进入会先答题。原应用仍可直接打开。学习不需要联网，也不在后台监测其他应用。"
                 +"\n\n学习记录、应用名单和错题只保存在本机。仅在你下载词包或检查、下载更新时联网。词包会校验完整性，下载后可离线学习。");
         sheet.action("打开项目主页",()->{
             try { startActivity(new Intent(Intent.ACTION_VIEW,android.net.Uri.parse(UpdateSources.home()))); }

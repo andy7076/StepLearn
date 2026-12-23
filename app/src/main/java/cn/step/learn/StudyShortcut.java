@@ -81,10 +81,12 @@ public final class StudyShortcut {
                     try {
                         String title = label(c,pkg,targets.contains(pkg));
                         PersistableBundle meta = entry.getExtras();
-                        // Older pins have the same label but still contain our old corner artwork.
-                        if (TextUtils.equals(title,entry.getShortLabel()) && meta != null
-                                && meta.getInt(ICON_REVISION) == CURRENT_REVISION) continue;
-                        updates.add(shortcut(c,manager,pkg,title));
+                        if (meta == null || meta.getInt(ICON_REVISION) != CURRENT_REVISION) {
+                            updates.add(shortcut(c,manager,pkg,title));
+                        } else if (!TextUtils.equals(title,entry.getShortLabel())) {
+                            // A label-only change keeps the existing artwork and launch intent.
+                            updates.add(new ShortcutInfo.Builder(c,entry.getId()).setShortLabel(title).build());
+                        }
                     } catch (PackageManager.NameNotFoundException | RuntimeException missing) {
                         // Missing app or unreadable icon: continue refreshing the other pins.
                         continue;
@@ -102,8 +104,11 @@ public final class StudyShortcut {
         });
     }
 
-    private static String label(Context c,String pkg,boolean study) {
-        return (study ? "先学·" : "直达·") + Store.label(c,pkg);
+    private static String label(Context c,String pkg,boolean study)
+            throws PackageManager.NameNotFoundException {
+        PackageManager pm = c.getPackageManager();
+        String name = pm.getApplicationLabel(pm.getApplicationInfo(pkg,0)).toString();
+        return study ? name : "直达·" + name;
     }
 
     private static Intent openIntent(Context c,String pkg) {
@@ -198,7 +203,7 @@ public final class StudyShortcut {
                 return;
             }
             if (pinned(c,pkg)) {
-                failed(id,"桌面已有「"+label(c,pkg,true)+"」，可按名称查找。");
+                failed(id,"桌面已有「"+label(c,pkg,true)+"」的学习图标。");
                 return;
             }
             ShortcutInfo shortcut = shortcut(c,manager,pkg,label(c,pkg,true));
