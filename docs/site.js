@@ -102,9 +102,11 @@ const reply = document.getElementById('reply');
 const answers = document.getElementById('answers');
 const response = document.getElementById('response');
 const next = document.getElementById('next');
+const starInvite = document.getElementById('star-invite');
 const topics = setupButtons('.topics', selectTopic);
 let current = 0;
 let passed = false;
+let invited = false;
 
 function showCard() {
   const lesson = lessons[current];
@@ -126,6 +128,7 @@ function showCard() {
 function selectTopic(index) {
   current = index;
   passed = false;
+  if (starInvite) starInvite.hidden = true;
   document.getElementById('topic-name').textContent = topics[current].textContent;
   stage.textContent = '学习卡';
   response.textContent = '';
@@ -141,6 +144,10 @@ function grade(correct) {
   const hint = lessons[current].cue ? '再读一遍完整对话，然后重试。' : '记住这个释义，再试一次。';
   response.textContent = passed ? '答对了！在手机上通过测验后，点「打开」就能启动应用。' : '答错了。' + hint;
   next.textContent = passed ? '换个主题' : '重新答题';
+  if (passed && starInvite && !invited) {
+    starInvite.hidden = false;
+    invited = true;
+  }
   term.focus({preventScroll:true});
 }
 
