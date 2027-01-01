@@ -32,6 +32,7 @@ public final class MainActivity extends Activity {
     private Thread downloading;
     private Dialog progressDialog;
     private Dialog privacyDialog;
+    private Dialog policyDialog;
     private StepLearnApp app;
 
     @Override protected void onCreate(Bundle savedInstanceState) {
@@ -94,14 +95,13 @@ public final class MainActivity extends Activity {
 
     private boolean readyForPrompt() {
         return resumed && current==Page.HOME && guideFor==null && progressDialog==null
-                && privacyDialog==null && !isFinishing() && !isDestroyed();
+                && privacyDialog==null && policyDialog==null && !isFinishing() && !isDestroyed();
     }
 
     @Override public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
         if (!hasFocus || updates==null || updates.isBusy() || !readyForPrompt()) return;
-        if (!app.decided()) privacy();
-        else updates.checkOnLaunch(this::readyForPrompt);
+        updates.checkOnLaunch(this::readyForPrompt);
     }
 
     private void refreshPins() {
@@ -152,6 +152,7 @@ public final class MainActivity extends Activity {
 
     @Override protected void onDestroy() {
         cancelPack();
+        if (policyDialog!=null) policyDialog.dismiss();
         if (privacyDialog!=null) {
             privacyDialog.setOnDismissListener(null);
             privacyDialog.dismiss();
@@ -191,6 +192,7 @@ public final class MainActivity extends Activity {
         u.fit(notes,u.text("错题本" + (errors>0 ? "  " + errors : ""),14,INK,true));
         u.tap(notes,WHITE,24,this::review);
 
+        if (!app.decided()) privacyNotice(body);
         hero(body);
         icons(body);
         section(body,"学习规则");
@@ -226,7 +228,7 @@ public final class MainActivity extends Activity {
         value(row(more,"download","检查更新",MINT,GREEN,updates::check),"v"+version,GREEN);
         u.line(more,65);
         String status=app.awaitingRestart() ? "重启后生效" : (app.allowed() ? "已开启" : "已关闭");
-        value(row(more,"stats","使用统计",0xfff0eafd,0xff7759ac,this::privacy),status,MUTED);
+        value(row(more,"stats","使用统计",0xfff0eafd,0xff7759ac,this::statisticsSettings),status,MUTED);
         u.line(more,65);
         value(row(more,"info","关于先学一下",0xffe3f1ff,0xff3971aa,this::about),"项目主页",MUTED);
         u.add(u.footer(page),u.button("自由练习",()->practice(false)),0);
@@ -569,18 +571,35 @@ public final class MainActivity extends Activity {
         if (app.awaitingRestart()) Toast.makeText(this,"下次冷启动时将重新尝试开启统计",Toast.LENGTH_LONG).show();
     }
 
-    private void privacy() {
+    private void privacyNotice(LinearLayout body) {
+        LinearLayout notice=card(body);
+        notice.setPadding(u.d(16),u.d(4),u.d(16),u.d(16));
+        LinearLayout heading=u.add(notice,u.row(),0);
+        u.flex(heading,u.text("隐私与使用统计",16,INK,true));
+        TextView link=u.fit(heading,u.text("查看隐私政策",14,GREEN,true));
+        link.setMinHeight(u.d(48));
+        u.tap(link,WHITE,10,this::policy);
+        u.add(notice,u.text("学习记录只保存在本机。经你同意，友盟统计分析 SDK 会使用设备标识、网络和使用信息统计日活。不开启也能正常使用。",14,MUTED,false),0)
+                .setLineSpacing(u.d(3),1);
+        LinearLayout actions=u.add(notice,u.row(),12);
+        TextView decline=u.flex(actions,u.center(u.text("不开启",15,INK,true)));
+        u.gap(actions,10);
+        TextView allow=u.flex(actions,u.center(u.text("同意开启",15,GREEN,true)));
+        decline.setMinHeight(u.d(48));
+        allow.setMinHeight(u.d(48));
+        u.tap(decline,BG,14,()->chooseStatistics(false));
+        u.tap(allow,MINT,14,()->chooseStatistics(true));
+    }
+
+    // Only shown when the user explicitly opens the setting, never on launch.
+    private void statisticsSettings() {
         if (privacyDialog!=null) return;
         boolean enabled=app.allowed();
-        Sheet sheet=new Sheet(enabled ? "使用统计" : "是否参与使用统计？",
+        Sheet sheet=new Sheet("使用统计",
                 "为了了解每天有多少人使用「先学一下」，经你同意后，友盟统计分析 SDK（友盟同欣（北京）科技有限公司）会处理设备标识（如 Android ID、OAID）、机型、系统版本、IP 地址、网络状态、启动次数和使用时长。"
-                +"\n\n不会上传所选应用、单词、答题记录或错题。不开启也能使用全部功能。可在「更多 → 使用统计」随时关闭。"
-                +"\n\n打开首页时会联网检查更新，下载和安装由你确认。"
+                +"\n\n不会上传所选应用、单词、答题记录或错题。关闭统计不影响任何功能。"
                 +(BuildConfig.DEBUG ? "\n\n调试版仅演示选项，不会向友盟发送数据。" : ""));
-        privacyDialog=sheet.dialog;
-        TextView policy=u.pad(u.text("查看友盟隐私政策 ↗",15,GREEN,true),0,12);
-        u.add(sheet.body,policy,0);
-        u.tap(policy,WHITE,8,()->openLink("https://www.umeng.com/page/policy"));
+        policyLink(sheet);
         if (enabled) {
             sheet.action("关闭使用统计",()->chooseStatistics(false),true);
             sheet.action("保持开启",()->{},false);
@@ -588,12 +607,44 @@ public final class MainActivity extends Activity {
             sheet.action("同意并开启",()->chooseStatistics(true),true);
             sheet.action("不开启",()->chooseStatistics(false),false);
         }
-        sheet.dialog.setOnDismissListener(d->{
-            privacyDialog=null;
-            if (isFinishing() || isDestroyed() || isChangingConfigurations()) return;
-            if (!app.decided()) chooseStatistics(false);
-            if (hasWindowFocus() && readyForPrompt()) updates.checkOnLaunch(this::readyForPrompt);
-        });
+        privacyDialog=sheet.dialog;
+        sheet.dialog.setOnDismissListener(d->privacyDialog=null);
+        sheet.show();
+    }
+
+    private void policyLink(Sheet sheet) {
+        TextView link=u.pad(u.text("阅读《隐私政策》",15,GREEN,true),0,10);
+        link.setMinHeight(u.d(48));
+        u.add(sheet.body,link,0);
+        u.tap(link,WHITE,8,this::policy);
+    }
+
+    private void policySection(Sheet sheet,String title,String details) {
+        u.add(sheet.body,u.text(title,16,INK,true),12);
+        u.add(sheet.body,u.text(details,15,MUTED,false),6).setLineSpacing(u.d(5),1);
+    }
+
+    private void policy() {
+        if (policyDialog!=null) return;
+        Sheet sheet=new Sheet("隐私政策","先学一下 · Android 版\n你可以拒绝使用统计，照常添加图标、学习和更新。");
+        policyDialog=sheet.dialog;
+        sheet.dialog.setOnDismissListener(d->policyDialog=null);
+        policySection(sheet,"学习数据保存在手机上",
+                "应用在本机读取可启动的应用，用于选择和创建学习图标。所选应用、单词、学习进度、答题记录、错题和免测时间不会上传给友盟。清除应用数据或卸载会移除本机记录。");
+        policySection(sheet,"可选的使用统计",
+                "为了了解每天有多少设备使用本应用和使用频率，我们在你同意后才启用友盟同欣（北京）科技有限公司的友盟统计分析 SDK（U-App）。"
+                +"打开主应用和使用学习图标时，SDK 可通过网络处理设备标识（如 Android ID、OAID 和友盟生成的标识）、机型、系统和应用版本、IP 地址、网络类型、运营商、启动次数、页面访问和使用时长。"
+                +"我们已关闭 SDK 对已安装应用列表、后台设备标识、IMEI、IMSI、ICCID、Wi-Fi MAC 和安装来源的采集。");
+        policySection(sheet,"如何撤回同意",
+                "在「更多 → 使用统计」中可随时关闭。关闭后停止统计，不会自动删除此前已上报的数据。你可以通过下方友盟链接了解数据保留和退出方式。");
+        policySection(sheet,"下载和更新",
+                "打开首页会向 GitHub Pages、GitHub Raw、GitHub Releases 和 jsDelivr 查询版本。只有你确认才会下载安装包或词包。服务方可以看到 IP 地址和请求的文件名。"
+                +"应用声明联网、读取网络及 Wi-Fi 状态和请求安装应用权限。安装前会校验文件和签名，再由系统确认。");
+        policySection(sheet,"联系方式","可在项目反馈页联系维护者。请勿在公开页面提交身份资料、账号或设备标识。以下外部链接需联网。");
+        sheet.action("友盟隐私政策 ↗",()->openLink("https://www.umeng.com/page/policy"),false);
+        sheet.action("友盟终端设备退出入口 ↗",()->openLink("https://outdip.umeng.com/opt_out.html"),false);
+        sheet.action("项目反馈页 ↗",()->openLink("https://github.com/andy7076/StepLearn/issues"),false);
+        sheet.action("返回",()->{},true);
         sheet.show();
     }
 
@@ -602,7 +653,7 @@ public final class MainActivity extends Activity {
                 "从桌面上的学习图标进入会先答题。原应用仍可直接打开。学习不需要联网，也不在后台监测其他应用。"
                 +"\n\n学习记录、应用名单和错题只保存在本机。打开首页会联网检查更新，下载词包和新版需要你确认。使用统计默认关闭，可在「更多」中管理。");
         sheet.action("打开项目主页",()->openLink(UpdateSources.home()),true);
-        sheet.action("隐私说明",()->openLink(UpdateSources.home()+"privacy.html"),false);
+        sheet.action("隐私政策",this::policy,false);
         sheet.show();
     }
     private void options(String title,String detail,String key,String[] labels,int[] values,int active) {

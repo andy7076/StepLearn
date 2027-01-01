@@ -8,8 +8,8 @@
   <a href="https://andy7076.github.io/StepLearn/">项目主页</a>　·　
   <a href="https://andy7076.github.io/StepLearn/#practice">在线试学</a>　·　
   <a href="https://andy7076.github.io/StepLearn/words.html">查词库</a>　·　
-  <a href="https://github.com/andy7076/StepLearn/releases/download/v1.9.0/StepLearn-1.9.0.apk">下载安卓版 v1.9.0</a>　·　
-  <a href="https://andy7076.github.io/StepLearn/downloads/StepLearn-1.9.0.apk">备用下载</a>
+  <a href="https://github.com/andy7076/StepLearn/releases/download/v1.9.1/StepLearn-1.9.1.apk">下载安卓版 v1.9.1</a>　·　
+  <a href="https://andy7076.github.io/StepLearn/downloads/StepLearn-1.9.1.apk">备用下载</a>
 </p>
 
 给常用应用添加同名的桌面学习图标。点它先看学习卡，再答一轮小测验。答错的题会排到队尾，全部答对后点「打开」即可启动应用。中途点「取消打开」，应用就不会启动。
@@ -105,7 +105,7 @@
 
 从 1.3 起，可随时在首页下方点「检查更新」。有新版本时可查看说明、下载或取消。安装前先核对文件大小、SHA-256、包名、版本和签名，最后由安卓系统显示安装确认页。如果系统要求允许此来源安装应用，可在更新后撤销。也可以始终手动下载 APK。
 
-应用并行查询 GitHub Pages、jsDelivr、GitHub Raw 和 GitHub Releases，选取可用来源中版本号最高的一份。下载失败自动切换地址。公共节点可能受网络环境或缓存影响，无法保证各地始终可用。手动下载时可比对 [SHA-256 校验文件](https://github.com/andy7076/StepLearn/releases/download/v1.9.0/StepLearn-1.9.0.apk.sha256)。
+应用并行查询 GitHub Pages、jsDelivr、GitHub Raw 和 GitHub Releases，选取可用来源中版本号最高的一份。下载失败自动切换地址。公共节点可能受网络环境或缓存影响，无法保证各地始终可用。手动下载时可比对 [SHA-256 校验文件](https://github.com/andy7076/StepLearn/releases/download/v1.9.1/StepLearn-1.9.1.apk.sha256)。
 
 安装时如果看到开发者身份未验证的提醒，请先核对下载来源和校验文件。个人试用包沿用初版的签名，便于覆盖升级。签名一致并不代表开发者已经通过平台认证。
 
@@ -113,7 +113,9 @@
 
 - 已下载的词包、发音、测验和错题复习都能离线使用。应用名单、作答记录和学习进度仅存于本机。
 - 打开首页会联网检查版本。下载词包和新版由你发起，更新安装需要在系统页面确认。应用声明联网、读取网络及 Wi-Fi 状态、请求安装应用四项权限。
-- 「更多 → 使用统计」默认关闭。选择同意后，友盟统计分析 SDK（友盟同欣（北京）科技有限公司）会处理设备标识、网络及应用使用信息，用于统计活跃设备。不开启也能正常学习和更新，可以随时关闭。详见[隐私说明](docs/privacy.html)和[友盟隐私政策](https://www.umeng.com/page/policy)。
+- 使用统计默认关闭。首次打开时，首页直接显示「隐私与使用统计」，不会弹窗打断学习。点「查看隐私政策」可离线阅读。你可以选择「不开启」，也可以忽略这一区域直接使用。只有点「同意开启」后，应用才会初始化友盟统计分析 SDK。
+- 覆盖升级会保留已有选择。你可以在「更多 → 使用统计」随时更改选择，在「更多 → 关于先学一下 → 隐私政策」离线查看全文。无论是否开启统计，学习、添加图标和更新提醒都照常可用。
+- 开启后，友盟统计分析 SDK（友盟同欣（北京）科技有限公司）会处理设备标识、网络及应用使用信息，用于统计活跃设备。详见[隐私政策](docs/privacy.html)和[友盟隐私政策](https://www.umeng.com/page/policy)。
 - 日活只覆盖已授权且成功上报的设备，首次接入时老用户升级也可能计为新增。应用不会把自选应用名单、单词、答案或错题发给友盟。
 
 ## 构建与测试
