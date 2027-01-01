@@ -155,10 +155,18 @@ final class GateView extends FrameLayout {
         if (studying) study(body,footer);
         else quiz(body,footer);
     }
+    // API 26–28 exposes the same strategy only through Layout, before LineBreaker was public.
+    @android.annotation.SuppressLint("WrongConstant")
+    private static void balanceLines(TextView text) {
+        if (android.os.Build.VERSION.SDK_INT >= 29)
+            text.setBreakStrategy(android.graphics.text.LineBreaker.BREAK_STRATEGY_BALANCED);
+        else text.setBreakStrategy(android.text.Layout.BREAK_STRATEGY_BALANCED);
+    }
+
     private TextView word(String term, int maxSize) {
         TextView t = u.center(u.text(term,maxSize,INK,true));
         t.setMaxLines(term.length()>17?2:1);
-        t.setBreakStrategy(android.text.Layout.BREAK_STRATEGY_BALANCED);
+        balanceLines(t);
         t.setAutoSizeTextTypeUniformWithConfiguration(16,maxSize,1,android.util.TypedValue.COMPLEX_UNIT_SP);
         return t;
     }
@@ -172,7 +180,7 @@ final class GateView extends FrameLayout {
         if (item.ipa.isEmpty()) return;
         TextView ipa = u.center(u.text("美式  /"+item.ipa+"/",16,MUTED,false));
         ipa.setIncludeFontPadding(true);
-        ipa.setBreakStrategy(android.text.Layout.BREAK_STRATEGY_BALANCED);
+        balanceLines(ipa);
         u.add(parent,ipa,2);
     }
     private TextView example(Round.Card item) {

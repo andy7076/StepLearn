@@ -1,0 +1,6 @@
+<resources>
+    <style name="Theme.Step" parent="StepBase">
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:navigationBarColor">#F6F7F2</item>
+    </style>
+</resources>

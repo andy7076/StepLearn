@@ -18,7 +18,7 @@ import java.util.concurrent.*;
 import java.util.function.IntConsumer;
 import javax.net.ssl.HttpsURLConnection;
 
-/** Blocking operations. Called only by the update dialog's background worker. */
+/** Blocking operations. Called only by background workers. */
 final class UpdateClient {
     private static final int MANIFEST_LIMIT = 32 * 1024;
     private final Context context;

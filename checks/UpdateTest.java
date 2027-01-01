@@ -14,8 +14,41 @@ public final class UpdateTest {
         try { attempt.run(); throw new AssertionError("unexpectedly accepted"); }
         catch (IllegalArgumentException | IOException correct) { rejected++; }
     }
+    private static UpdateRelease reminder(UpdateRelease r, long installed, long lastCode, long time, long now) {
+        UpdateReminder check=new UpdateReminder();
+        assert check.begin();
+        assert !check.begin(); // Repeated window focus while a check is still in flight.
+        check.receive(r,installed,lastCode,time,now);
+        assert !check.begin(); // Focus returns after another dialog or backgrounding.
+        UpdateRelease found=check.take();
+        assert check.take()==null;
+        return found;
+    }
+    private static void testLaunch(UpdateRelease r) {
+        long now=1_800_000_000_000L, day=86_400_000L;
+        assert reminder(r,3,0,0,now)==r;
+        assert reminder(r,4,0,0,now)==null;
+        assert reminder(r,5,0,0,now)==null;
+        assert reminder(r,3,4,now-day+1,now)==null;
+        assert reminder(r,3,4,now-day,now)==r;
+        assert reminder(r,3,3,now-1,now)==r;
+        assert reminder(r,3,4,now+1,now)==r;
+        assert reminder(r,3,5,now-1,now)==null;
+        UpdateReminder superseded=new UpdateReminder();
+        assert superseded.begin();
+        superseded.cancel(); // A manual check wins even if a late auto response arrives.
+        superseded.receive(r,3,0,0,now);
+        assert superseded.take()==null && !superseded.begin();
+        UpdateReminder destroyed=new UpdateReminder();
+        assert destroyed.begin();
+        destroyed.receive(r,3,0,0,now);
+        destroyed.cancel();
+        assert destroyed.take()==null;
+        System.out.println("PASS: launch reminders, new versions, quiet period and cancellation");
+    }
     public static void main(String[] args) throws Exception {
         UpdateRelease r = new UpdateRelease(4,"1.3.0",NAME,3021,HASH,"1\u202e23");
+        testLaunch(r);
         String id="cn.step.learn", lower=HASH.toLowerCase(Locale.ROOT);
         assert r.notes.equals("123");
         assert r.matches(id,3,id,4,"1.3.0",3021,lower);

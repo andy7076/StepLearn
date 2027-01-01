@@ -1,14 +1,14 @@
 <resources>
     <string name="app_name">先学一下</string>
     <color name="yellow">#FFDC72</color>
-    <style name="Theme.Step" parent="android:style/Theme.Material.Light.NoActionBar">
+    <style name="StepBase" parent="android:style/Theme.Material.Light.NoActionBar">
         <item name="android:fontFamily">sans</item>
         <item name="android:windowBackground">#F6F7F2</item>
         <item name="android:colorAccent">#007F61</item>
         <item name="android:windowLightStatusBar">true</item>
-        <item name="android:windowLightNavigationBar">true</item>
         <item name="android:statusBarColor">#F6F7F2</item>
-        <item name="android:navigationBarColor">#F6F7F2</item>
+        <item name="android:navigationBarColor">#192F28</item>
         <item name="android:windowActionModeOverlay">true</item>
     </style>
+    <style name="Theme.Step" parent="StepBase" />
 </resources>

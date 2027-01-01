@@ -16,3 +16,4 @@ java -ea -cp "$out" cn.step.learn.VisitsTest
 java -ea -cp "$out" cn.step.learn.VocabularyTest "$out/cards.tsv"
 java -ea -cp "$out" cn.step.learn.PackTest "$out"
 ./checks/update.sh
+./checks/analytics.sh

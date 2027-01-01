@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Stage the exact signed APK and a matching manifest. Signing keys never leave the local machine."""
-import argparse, hashlib, json, os, pathlib, re, shutil, subprocess, sys
+import argparse, hashlib, json, os, pathlib, re, shutil, subprocess, sys, zipfile
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 DOCS = ROOT / 'docs'
@@ -24,6 +24,29 @@ code,version=match.groups()
 build=(ROOT/'app/build.gradle').read_text()
 if not re.search(r'\bversionCode\s+'+code+r'\b',build) or "versionName '"+version+"'" not in build:
     parser.error('APK version does not match app/build.gradle')
+subprocess.run([sys.executable, str(ROOT/'checks/check-shortcuts.py'), str(args.apk)], check=True)
+
+key = os.environ.get('UMENG_APP_KEY')
+if key is None:
+    try:
+        key = (ROOT/'umeng-app-key.txt').read_text(encoding='utf-8')
+    except (OSError, UnicodeError):
+        parser.error('Missing or unreadable local U-App key')
+key = key.strip()
+if not re.fullmatch(r'[0-9a-fA-F]{24}', key) or len(set(key)) < 2:
+    parser.error('Expected a valid local U-App key')
+if key.lower() in args.notes.lower():
+    parser.error('Remove the U-App key from release notes')
+required = {b'Lcom/umeng/commonsdk/UMConfigure;', b'Lcom/umeng/analytics/MobclickAgent;', key.encode('ascii')}
+with zipfile.ZipFile(args.apk) as apk:
+    for name in apk.namelist():
+        if re.fullmatch(r'classes[0-9]*\.dex', name):
+            dex = apk.read(name)
+            required = {item for item in required if item + b'\0' not in dex}
+if required:
+    parser.error('APK missing U-App SDK or expected U-App key')
+print('Verified U-App SDK and application configuration')
+
 subprocess.run([sys.executable, str(ROOT/'checks/check-speech.py'), str(args.apk)], check=True)
 data=args.apk.read_bytes()
 if not 0<len(data)<=32*1024*1024: parser.error('Unexpected APK size')

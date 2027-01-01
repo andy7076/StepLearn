@@ -1,5 +1,11 @@
 apply plugin: 'com.android.application'
 
+// Only the Android U-App client identifier is packaged. No account or OpenAPI secret.
+def umengKey = providers.environmentVariable("UMENG_APP_KEY")
+        .orElse(providers.fileContents(rootProject.layout.projectDirectory.file("umeng-app-key.txt")).asText)
+        .getOrElse("").trim()
+def validKey = umengKey ==~ /[a-fA-F0-9]{24}/ && umengKey.chars().distinct().count() > 1
+
 android {
     namespace 'cn.step.learn'
     compileSdk 36
@@ -8,11 +14,30 @@ android {
         applicationId 'cn.step.learn'
         minSdk 26
         targetSdk 36
-        versionCode 18
-        versionName '1.8.2'
+        versionCode 19
+        versionName '1.9.0'
+    }
+    buildFeatures { buildConfig true }
+    buildTypes {
+        debug { buildConfigField 'String', 'UMENG_APP_KEY', '""' }
+        release {
+            buildConfigField 'String', 'UMENG_APP_KEY', '"' + (validKey ? umengKey : '') + '"'
+        }
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
     }
+}
+
+def verifyAnalytics = tasks.register("verifyReleaseAnalytics") {
+    doLast {
+        if (!validKey) throw new GradleException("Missing or invalid Android U-App identifier. Set UMENG_APP_KEY or use umeng-app-key.txt.")
+    }
+}
+tasks.matching { it.name == "preReleaseBuild" }.configureEach { dependsOn(verifyAnalytics) }
+
+dependencies {
+    implementation 'com.umeng.umsdk:common:10.0.2'
+    implementation 'com.umeng.umsdk:asms:1.8.7.2'
 }

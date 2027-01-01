@@ -8,8 +8,8 @@
   <a href="https://andy7076.github.io/StepLearn/">项目主页</a>　·　
   <a href="https://andy7076.github.io/StepLearn/#practice">在线试学</a>　·　
   <a href="https://andy7076.github.io/StepLearn/words.html">查词库</a>　·　
-  <a href="https://github.com/andy7076/StepLearn/releases/download/v1.8.2/StepLearn-1.8.2.apk">下载安卓版 v1.8.2</a>　·　
-  <a href="https://andy7076.github.io/StepLearn/downloads/StepLearn-1.8.2.apk">备用下载</a>
+  <a href="https://github.com/andy7076/StepLearn/releases/download/v1.9.0/StepLearn-1.9.0.apk">下载安卓版 v1.9.0</a>　·　
+  <a href="https://andy7076.github.io/StepLearn/downloads/StepLearn-1.9.0.apk">备用下载</a>
 </p>
 
 给常用应用添加同名的桌面学习图标。点它先看学习卡，再答一轮小测验。答错的题会排到队尾，全部答对后点「打开」即可启动应用。中途点「取消打开」，应用就不会启动。
@@ -101,16 +101,20 @@
 
 **正在用 1.0 或 1.2？** 首次请直接覆盖安装新版。卸载或清除应用数据会丢失记录。
 
-从 1.3 起，在首页下方点「检查更新」。有新版本时可查看说明、下载或取消。安装前先核对文件大小、SHA-256、包名、版本和签名，最后由安卓系统显示安装确认页。如果系统要求允许此来源安装应用，可在更新后撤销。也可以始终手动下载 APK。
+从 1.9.0 起，打开「先学一下」首页会在后台查询新版本。发现新版时显示更新说明和大小，点「稍后再说」后，同一版本 24 小时内不会再次自动提醒。没有新版或检查失败时不打扰学习，桌面学习图标不会弹出更新提示。
 
-应用并行查询 GitHub Pages、jsDelivr、GitHub Raw 和 GitHub Releases，选取可用来源中版本号最高的一份。下载失败自动切换地址。公共节点可能受网络环境或缓存影响，无法保证各地始终可用。手动下载时可比对 [SHA-256 校验文件](https://github.com/andy7076/StepLearn/releases/download/v1.8.2/StepLearn-1.8.2.apk.sha256)。
+从 1.3 起，可随时在首页下方点「检查更新」。有新版本时可查看说明、下载或取消。安装前先核对文件大小、SHA-256、包名、版本和签名，最后由安卓系统显示安装确认页。如果系统要求允许此来源安装应用，可在更新后撤销。也可以始终手动下载 APK。
+
+应用并行查询 GitHub Pages、jsDelivr、GitHub Raw 和 GitHub Releases，选取可用来源中版本号最高的一份。下载失败自动切换地址。公共节点可能受网络环境或缓存影响，无法保证各地始终可用。手动下载时可比对 [SHA-256 校验文件](https://github.com/andy7076/StepLearn/releases/download/v1.9.0/StepLearn-1.9.0.apk.sha256)。
 
 安装时如果看到开发者身份未验证的提醒，请先核对下载来源和校验文件。个人试用包沿用初版的签名，便于覆盖升级。签名一致并不代表开发者已经通过平台认证。
 
 ## 权限与隐私
 
 - 已下载的词包、发音、测验和错题复习都能离线使用。应用名单、作答记录和学习进度仅存于本机。
-- 安装包仅声明联网和请求安装应用两项权限，联网用于按需获取词包和手动检查、下载更新。请求安装应用只用于确认安装先学一下的新版本。下载站点可见请求的词包文件名，不上传应用名单、学习记录或错题。项目主页链接交给外部浏览器打开。
+- 打开首页会联网检查版本。下载词包和新版由你发起，更新安装需要在系统页面确认。应用声明联网、读取网络及 Wi-Fi 状态、请求安装应用四项权限。
+- 「更多 → 使用统计」默认关闭。选择同意后，友盟统计分析 SDK（友盟同欣（北京）科技有限公司）会处理设备标识、网络及应用使用信息，用于统计活跃设备。不开启也能正常学习和更新，可以随时关闭。详见[隐私说明](docs/privacy.html)和[友盟隐私政策](https://www.umeng.com/page/policy)。
+- 日活只覆盖已授权且成功上报的设备，首次接入时老用户升级也可能计为新增。应用不会把自选应用名单、单词、答案或错题发给友盟。
 
 ## 构建与测试
 
@@ -121,7 +125,7 @@
 ./gradlew :app:assembleDebug
 ```
 
-第一条需要 JDK 17 和 Python 3 标准库。它校验题库完整性、旧词顺序和对话填空，并用全部卡片验证三种题型和错题重考，同时覆盖免测计时和更新策略。第二条会生成 `app/build/outputs/apk/debug/app-debug.apk`。
+第一条需要 JDK 17 和 Python 3 标准库。它校验题库完整性、旧词顺序和对话填空，并用全部卡片验证三种题型和错题重考，同时覆盖免测计时和更新策略。第二条会生成 `app/build/outputs/apk/debug/app-debug.apk`。调试版不包含正式 AppKey，统计选择仅用于界面测试，不会上报。首次联网构建会从 Maven Central 获取固定版本的友盟依赖。
 
 | 位置 | 内容 |
 | --- | --- |
@@ -158,7 +162,7 @@ python3 checks/check-speech.py /path/to/step.apk
 当前个人试用包关闭了调试，沿用初版的本地 Android 调试证书，以支持覆盖升级。私钥不在仓库中。请妥善备份原密钥，其他机器生成的调试签名不能覆盖官方安装包。正式商店分发前应另行规划发行签名和迁移。
 
 1. 在 `app/build.gradle` 递增 `versionCode` 并更新三段式 `versionName`。
-2. 在具有原始签名的 macOS 或 Linux 上运行 `./checks/run.sh` 和 `./checks/build-offline.sh`，最后一行会给出 APK 路径。
+2. 在具有原始签名的 macOS 或 Linux 上配置自己申请的 Android U-App 客户端 AppKey。设置环境变量 `UMENG_APP_KEY` 或在项目根目录的 `umeng-app-key.txt` 中只写入这一行。该文件不会提交，但客户端标识会随 APK 分发。不要填写 AppSecret 或 OpenAPI 凭证。运行 `./checks/run.sh`，首次联网运行 `./gradlew :app:assembleRelease` 缓存依赖，再用 `./checks/build-offline.sh` 生成签名 APK。最后一行会给出路径。
 3. 运行 `python3 checks/package-release.py /path/to/step.apk --notes '本次更新说明'`。脚本核对签名和版本，生成 APK、校验文件和 `docs/update.json`。检查页面链接后提交并推送到 main。
 4. 推送与版本匹配的 `vX.Y.Z` 标签。[发布工作流](.github/workflows/release.yml) 会重新校验并上传三份文件到 Releases。Pages 从 main 的 `/docs` 部署，无需网页构建工具。
 

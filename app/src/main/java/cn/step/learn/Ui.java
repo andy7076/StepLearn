@@ -164,6 +164,9 @@ final class Ui {
                 case "download":
                     lines(cv,12,3,12,15); lines(cv,7,10,12,15,17,10);
                     lines(cv,4,15,4,20,20,20,20,15);break;
+                case "stats":
+                    lines(cv,4,19,20,19); lines(cv,6,15,6,11);
+                    lines(cv,12,15,12,4); lines(cv,18,15,18,8); break;
                 case "info":
                     cv.drawCircle(12,12,9,ink); lines(cv,12,11,12,16);
                     cv.drawCircle(12,7.5f,.4f,ink); break;

@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.app.Dialog;
 import android.content.ClipData;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
 import android.net.Uri;
@@ -16,14 +17,17 @@ import java.io.IOException;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.function.BooleanSupplier;
 
 import static cn.step.learn.Ui.*;
 
-/** One user-initiated update flow at a time. No polling or startup requests. */
+/** One foreground update flow. A manual check supersedes the silent launch check. */
 final class UpdateManager {
     private final Activity activity;
     private final Ui ui;
     private final UpdateClient client;
+    private final UpdateReminder reminder = new UpdateReminder();
+    private final SharedPreferences prompts;
     private Dialog dialog;
     private LinearLayout body;
     private ExecutorService worker;
@@ -35,12 +39,53 @@ final class UpdateManager {
         this.activity=activity;
         ui=new Ui(activity);
         client=new UpdateClient(activity);
+        prompts=activity.getSharedPreferences("update_prompts",Activity.MODE_PRIVATE);
     }
 
     boolean isBusy() { return dialog!=null || external; }
 
+    private boolean canPrompt(BooleanSupplier homeReady) {
+        return !disposed && !isBusy() && !activity.isFinishing() && !activity.isDestroyed()
+                && activity.hasWindowFocus() && homeReady.getAsBoolean();
+    }
+
+    /** Called only by MainActivity, never by a study shortcut. */
+    void checkOnLaunch(BooleanSupplier homeReady) {
+        if (!canPrompt(homeReady)) return;
+        if (!reminder.begin()) {
+            showReminder();
+            return;
+        }
+        run(job -> {
+            UpdateRelease found=client.latest();
+            activity.runOnUiThread(()->{
+                if (disposed || worker!=job || activity.isFinishing() || activity.isDestroyed()) return;
+                reminder.receive(found,client.currentCode(),prompts.getLong("code",0),
+                        prompts.getLong("time",0),System.currentTimeMillis());
+                if (canPrompt(homeReady)) showReminder();
+            });
+        });
+    }
+
+    private void showReminder() {
+        UpdateRelease found=reminder.take();
+        if (found==null) return;
+        try {
+            openDialog();
+            available(found);
+        } catch (android.view.WindowManager.BadTokenException detached) {
+            close();
+        }
+    }
+
     void check() {
-        if (disposed || isBusy() || activity.isFinishing()) return;
+        if (disposed || isBusy() || activity.isFinishing() || activity.isDestroyed()) return;
+        reminder.cancel();
+        openDialog();
+        startCheck();
+    }
+
+    private void openDialog() {
         dialog=new Dialog(activity);
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
         ScrollView scroll=new ScrollView(activity);
@@ -57,7 +102,6 @@ final class UpdateManager {
         android.view.WindowManager.LayoutParams params = w.getAttributes();
         params.y=ui.d(10);
         w.setAttributes(params);
-        startCheck();
     }
 
     void onResume() {
@@ -70,6 +114,7 @@ final class UpdateManager {
 
     void dispose() {
         disposed=true;
+        reminder.cancel();
         close();
     }
 
@@ -115,6 +160,7 @@ final class UpdateManager {
         worker=job;
         job.execute(()->{
             try { work.run(job); }
+            // post() delivers errors only to an open manual dialog, never during silent checks.
             catch (Exception failure) { post(job,()->error(failure)); }
             finally { job.shutdown(); }
         });
@@ -139,14 +185,19 @@ final class UpdateManager {
                     action("知道了",this::close,true);
                     return;
                 }
-                release=found;
-                page("发现新版本 "+found.version,found.notes.isEmpty() ? "新版本已可下载。" : found.notes);
-                String size = found.size<1024*1024 ? ((found.size+1023)/1024)+" KB"
-                        : String.format(Locale.ROOT,"%.1f MB",found.size/1048576.0);
-                action("下载更新  ·  "+size,this::download,true);
-                action("稍后再说",this::close,false);
+                available(found);
             });
         });
+    }
+
+    private void available(UpdateRelease found) {
+        release=found;
+        page("发现新版本 "+found.version,found.notes.isEmpty() ? "新版本已可下载。" : found.notes);
+        String size = found.size<1024*1024 ? ((found.size+1023)/1024)+" KB"
+                : String.format(Locale.ROOT,"%.1f MB",found.size/1048576.0);
+        action("下载更新  ·  "+size,this::download,true);
+        action("稍后再说",this::close,false);
+        prompts.edit().putLong("code",found.code).putLong("time",System.currentTimeMillis()).apply();
     }
 
     private void download() {

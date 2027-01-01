@@ -31,9 +31,12 @@ public final class MainActivity extends Activity {
     private ScrollView packList;
     private Thread downloading;
     private Dialog progressDialog;
+    private Dialog privacyDialog;
+    private StepLearnApp app;
 
     @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        app=(StepLearnApp)getApplication();
         if (savedInstanceState != null) homeScrollY = savedInstanceState.getInt("homeScrollY");
         if (savedInstanceState!=null) {
             requestedPin=savedInstanceState.getString("requestedPin");
@@ -64,6 +67,8 @@ public final class MainActivity extends Activity {
         state.putBoolean("expanded",expanded);
         super.onSaveInstanceState(state);
     }
+    // Android 13+ uses the dispatcher registered in onCreate. This override serves API 26–32.
+    @android.annotation.SuppressLint("GestureBackNavigation")
     @Override public void onBackPressed() { handleBack(); }
     private void handleBack() {
         if (current == Page.HOME) closePage();
@@ -85,6 +90,18 @@ public final class MainActivity extends Activity {
     @Override protected void onPause() {
         resumed=false;
         super.onPause();
+    }
+
+    private boolean readyForPrompt() {
+        return resumed && current==Page.HOME && guideFor==null && progressDialog==null
+                && privacyDialog==null && !isFinishing() && !isDestroyed();
+    }
+
+    @Override public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (!hasFocus || updates==null || updates.isBusy() || !readyForPrompt()) return;
+        if (!app.decided()) privacy();
+        else updates.checkOnLaunch(this::readyForPrompt);
     }
 
     private void refreshPins() {
@@ -135,6 +152,10 @@ public final class MainActivity extends Activity {
 
     @Override protected void onDestroy() {
         cancelPack();
+        if (privacyDialog!=null) {
+            privacyDialog.setOnDismissListener(null);
+            privacyDialog.dismiss();
+        }
         updates.dispose();
         if (practice != null) practice.dispose();
         super.onDestroy();
@@ -203,6 +224,9 @@ public final class MainActivity extends Activity {
         catch (android.content.pm.PackageManager.NameNotFoundException unavailable) { version = ""; }
         LinearLayout more = card(body);
         value(row(more,"download","检查更新",MINT,GREEN,updates::check),"v"+version,GREEN);
+        u.line(more,65);
+        String status=app.awaitingRestart() ? "重启后生效" : (app.allowed() ? "已开启" : "已关闭");
+        value(row(more,"stats","使用统计",0xfff0eafd,0xff7759ac,this::privacy),status,MUTED);
         u.line(more,65);
         value(row(more,"info","关于先学一下",0xffe3f1ff,0xff3971aa,this::about),"项目主页",MUTED);
         u.add(u.footer(page),u.button("自由练习",()->practice(false)),0);
@@ -522,16 +546,63 @@ public final class MainActivity extends Activity {
         }
     }
 
+    private void openLink(String url) {
+        try { startActivity(new Intent(Intent.ACTION_VIEW,android.net.Uri.parse(url))); }
+        catch (ActivityNotFoundException | SecurityException ex) {
+            Toast.makeText(this,"未找到浏览器",Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void chooseStatistics(boolean allow) {
+        // Register the first visible Activity with the SDK's automatic lifecycle tracker.
+        boolean started;
+        try { started=app.choose(allow); }
+        catch (IllegalStateException failed) {
+            Toast.makeText(this,"未能保存使用统计设置，请检查存储空间后重试",Toast.LENGTH_LONG).show();
+            return;
+        }
+        if (started) {
+            recreate();
+            return;
+        }
+        home();
+        if (app.awaitingRestart()) Toast.makeText(this,"下次冷启动时将重新尝试开启统计",Toast.LENGTH_LONG).show();
+    }
+
+    private void privacy() {
+        if (privacyDialog!=null) return;
+        boolean enabled=app.allowed();
+        Sheet sheet=new Sheet(enabled ? "使用统计" : "是否参与使用统计？",
+                "为了了解每天有多少人使用「先学一下」，经你同意后，友盟统计分析 SDK（友盟同欣（北京）科技有限公司）会处理设备标识（如 Android ID、OAID）、机型、系统版本、IP 地址、网络状态、启动次数和使用时长。"
+                +"\n\n不会上传所选应用、单词、答题记录或错题。不开启也能使用全部功能。可在「更多 → 使用统计」随时关闭。"
+                +"\n\n打开首页时会联网检查更新，下载和安装由你确认。"
+                +(BuildConfig.DEBUG ? "\n\n调试版仅演示选项，不会向友盟发送数据。" : ""));
+        privacyDialog=sheet.dialog;
+        TextView policy=u.pad(u.text("查看友盟隐私政策 ↗",15,GREEN,true),0,12);
+        u.add(sheet.body,policy,0);
+        u.tap(policy,WHITE,8,()->openLink("https://www.umeng.com/page/policy"));
+        if (enabled) {
+            sheet.action("关闭使用统计",()->chooseStatistics(false),true);
+            sheet.action("保持开启",()->{},false);
+        } else {
+            sheet.action("同意并开启",()->chooseStatistics(true),true);
+            sheet.action("不开启",()->chooseStatistics(false),false);
+        }
+        sheet.dialog.setOnDismissListener(d->{
+            privacyDialog=null;
+            if (isFinishing() || isDestroyed() || isChangingConfigurations()) return;
+            if (!app.decided()) chooseStatistics(false);
+            if (hasWindowFocus() && readyForPrompt()) updates.checkOnLaunch(this::readyForPrompt);
+        });
+        sheet.show();
+    }
+
     private void about() {
         Sheet sheet = new Sheet("先学一下 · StepLearn",
                 "从桌面上的学习图标进入会先答题。原应用仍可直接打开。学习不需要联网，也不在后台监测其他应用。"
-                +"\n\n学习记录、应用名单和错题只保存在本机。仅在你下载词包或检查、下载更新时联网。词包会校验完整性，下载后可离线学习。");
-        sheet.action("打开项目主页",()->{
-            try { startActivity(new Intent(Intent.ACTION_VIEW,android.net.Uri.parse(UpdateSources.home()))); }
-            catch (ActivityNotFoundException | SecurityException ex) {
-                Toast.makeText(this,"未找到浏览器",Toast.LENGTH_SHORT).show();
-            }
-        },true);
+                +"\n\n学习记录、应用名单和错题只保存在本机。打开首页会联网检查更新，下载词包和新版需要你确认。使用统计默认关闭，可在「更多」中管理。");
+        sheet.action("打开项目主页",()->openLink(UpdateSources.home()),true);
+        sheet.action("隐私说明",()->openLink(UpdateSources.home()+"privacy.html"),false);
         sheet.show();
     }
     private void options(String title,String detail,String key,String[] labels,int[] values,int active) {
